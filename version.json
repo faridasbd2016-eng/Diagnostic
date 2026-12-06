@@ -1,5 +1,5 @@
 {
-  "version": "2.10.3",
-  "date": "2026-11-30",
-  "notes": "Statements: full title on page 1 only, short reference line on next pages"
+  "version": "2.11.0",
+  "date": "2026-12-06",
+  "notes": "Pharmacy: built-in Bangladesh medicine list (22,700+ with MRP)"
 }
