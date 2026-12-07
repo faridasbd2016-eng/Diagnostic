@@ -1,5 +1,5 @@
 {
-  "version": "2.12.0",
+  "version": "2.12.1",
   "date": "2026-12-07",
-  "notes": "Security update: online report leak fixed, report rate limit, strong cloud key, session protection"
+  "notes": "New premium app icon"
 }
