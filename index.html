@@ -1847,7 +1847,9 @@ function doPost(e){
     if(req.action==='report') return out(report(req));
     var K=P.getProperty('KEY');
     if(!K){var l0=LockService.getScriptLock();l0.waitLock(30000);try{K=P.getProperty('KEY');if(!K){P.setProperty('KEY',String(req.key));K=String(req.key)}}finally{l0.releaseLock()}}
-    if(K!==String(req.key)) return out({ok:false,err:'Secret key mismatch'});
+    var lk=lockedOut(K); if(lk) return out(lk);
+    if(K!==String(req.key)) return out(badKey(K));
+    if(req.action==='rekey') return out(rekey(req.newKey,P));
     if(req.action==='ping') return out({ok:true,now:Date.now()});
     if(req.action==='pull') return out(pull(Number(req.since||0)));
     if(req.action==='fput') return out(fput(req.path,req.data));
@@ -1895,6 +1897,7 @@ function push(list,P){
   return {ok:true,ts:ts};
 }
 function report(req){
+  var C=CacheService.getScriptCache(), g=Number(C.get('RPT')||0); if(g>=200) return {ok:false,err:'The report service is busy. Please try again in a minute.'}; C.put('RPT',String(g+1),60);
   var sh=sheet(),last=sh.getLastRow(); if(last<2) return {ok:false,err:'Report not found'};
   var data=sh.getRange(2,1,last-1,6).getValues(), no=String(req.b||'').trim().toUpperCase(), bill=null, set=null, i, r;
   if(!no) return {ok:false,err:'Bill number required'};
@@ -1903,11 +1906,13 @@ function report(req){
     else if(r[0]==='settings'&&String(r[1])==='main'){try{set=JSON.parse(r[5])}catch(x){}}}
   if(!set||!set.portalOn) return {ok:false,err:'Online report service is not enabled'};
   if(!bill) return {ok:false,err:'Report not found. Please check the bill number.'};
+  var fk='RF_'+no.replace(/[^A-Z0-9_-]/g,'').slice(0,60), fn=Number(C.get(fk)||0);
   var ph=String(bill.pat&&bill.pat.phone||'').replace(/\\D/g,''), qp=String(req.m||'').replace(/\\D/g,'');
   var okT=req.t&&bill.tok&&String(req.t)===String(bill.tok), okP=qp.length>=6&&ph.length>=6&&ph.slice(-6)===qp.slice(-6);
-  if(!okT&&!okP) return {ok:false,err:'Mobile number does not match this bill'};
+  if(!okT&&fn>=10) return {ok:false,err:'Too many wrong attempts for this bill. Please try again after 1 hour.'};
+  if(!okT&&!okP){C.put(fk,String(fn+1),3600); return {ok:false,err:'Mobile number does not match this bill'};}
   if(bill.cancelled) return {ok:false,err:'This bill has been cancelled'};
-  var o={bills:[bill],settings:[set],results:[],payments:[],departments:[],tests:[],media:[],users:[]}, need={}, paid=0;
+  var o={bills:[pubBill(bill)],settings:[pubSet(set)],results:[],payments:[],departments:[],tests:[],media:[],users:[]}, need={}, paid=0;
   for(i=0;i<data.length;i++){r=data[i]; if(Number(r[3])) continue; var c=r[0], id=String(r[1]);
     if(c==='results'&&id.indexOf(bill.id+'_')===0){var x=JSON.parse(r[5]);if(['done','verified','delivered'].indexOf(x.status)>-1){o.results.push(x);need[x.testId]=1;if(x.verifiedById)need['u_'+x.verifiedById]=1}}
     else if(c==='payments'&&String(r[5]).indexOf(bill.id)>-1){var p=JSON.parse(r[5]);if(p.billId===bill.id){paid+=Number(p.amount)||0;o.payments.push({id:p.id,billId:p.billId,amount:p.amount})}}
@@ -1920,6 +1925,12 @@ function report(req){
   if(set.portalDue!=='view'&&set.portalDue!=='allow'&&due>0) return {ok:false,due:due,net:Number(bill.net)||0,paid:paid,no:bill.no,center:set.name||'',phone:set.phone||'',pay:set.portalPay||'',err:'Your report will be available online after the due amount (Tk '+due+') is paid.'};
   return {ok:true,recs:o};
 }
+// v2.12 security: secrets never leave the server; slow down wrong keys; change key
+function pubSet(s){var o={},k;for(k in s){if(/^(licKey|perms|permPh|permCB|smsUrl|smsKey|smsSender|smsVia|smsAuto)$/.test(k)||/secret|token|password|apikey|api_key/i.test(k))continue;o[k]=s[k]}return o}
+function pubBill(b){var o={},k;for(k in b){if(/^(comm|mComm|pComm|discAp|byId|mediaId|poId|editedBy|editedAt|corpId)$/.test(k))continue;o[k]=b[k]}return o}
+function lockedOut(K){if(!K||String(K).length>=16)return null;var n=Number(CacheService.getScriptCache().get('BADN')||0);return n>=300?{ok:false,err:'Too many wrong secret keys - cloud locked for 15 minutes. Change to a strong secret key (16+ characters).'}:null}
+function badKey(K){Utilities.sleep(1200);if(K&&String(K).length<16){var C=CacheService.getScriptCache(),n=Number(C.get('BADN')||0)+1;C.put('BADN',String(n),900)}return {ok:false,err:'Secret key mismatch'}}
+function rekey(nk,P){nk=String(nk||'');if(nk.length<16)return {ok:false,err:'The new key must be at least 16 characters'};P.setProperty('KEY',nk);CacheService.getScriptCache().remove('BADN');return {ok:true}}
 function sheet(){
   var ss=SpreadsheetApp.getActiveSpreadsheet(), sh=ss.getSheetByName('data');
   if(!sh){sh=ss.insertSheet('data');sh.getRange('A:F').setNumberFormat('@');sh.getRange('C:E').setNumberFormat('0');sh.getRange(1,1,1,6).setValues([['col','id','u','del','ts','json']]);sh.setFrozenRows(1)}
@@ -5935,13 +5946,35 @@ alter table public.amaz_cfg enable row level security;
 revoke all on public.amaz_data from anon,authenticated;
 revoke all on public.amaz_cfg from anon,authenticated;
 
+-- v2.12 security: rate limits for the public report + wrong-key counter
+create table if not exists public.amaz_rl(k text primary key,n int not null default 0,t bigint not null default 0);
+alter table public.amaz_rl enable row level security;
+revoke all on public.amaz_rl from anon,authenticated;
+
 create or replace function public.amaz_auth(p_key text) returns boolean language plpgsql security definer set search_path=public as $$
-declare kk text;
+declare kk text; bn int:=0; bt bigint:=0; nw bigint:=(extract(epoch from clock_timestamp())*1000)::bigint;
 begin
   if coalesce(length(p_key),0)<6 then return false; end if;
   select c.v into kk from amaz_cfg c where c.k='KEY';
   if kk is null then insert into amaz_cfg(k,v) values('KEY',p_key) on conflict (k) do nothing; select c.v into kk from amaz_cfg c where c.k='KEY'; end if;
-  return kk=p_key;
+  if length(kk)<16 then
+    select r.n,r.t into bn,bt from amaz_rl r where r.k='BADKEY'; bn:=coalesce(bn,0); bt:=coalesce(bt,0);
+    if nw-bt>900000 then bn:=0; bt:=nw; end if;
+    if bn>=300 then return false; end if;
+  end if;
+  if kk=p_key then return true; end if;
+  if length(kk)<16 then insert into amaz_rl(k,n,t) values('BADKEY',bn+1,bt) on conflict (k) do update set n=excluded.n,t=excluded.t; end if;
+  perform pg_sleep(0.3);
+  return false;
+end $$;
+
+create or replace function public.amaz_rekey(p_key text,p_new text) returns jsonb language plpgsql security definer set search_path=public as $$
+begin
+  if not amaz_auth(p_key) then return jsonb_build_object('ok',false,'err','Secret key mismatch'); end if;
+  if coalesce(length(p_new),0)<16 then return jsonb_build_object('ok',false,'err','The new key must be at least 16 characters'); end if;
+  update amaz_cfg set v=p_new where k='KEY';
+  delete from amaz_rl where k='BADKEY';
+  return jsonb_build_object('ok',true);
 end $$;
 
 create or replace function public.amaz_ping(p_key text) returns jsonb language plpgsql security definer set search_path=public as $$
@@ -5980,15 +6013,24 @@ end $$;
 
 -- public online report (patient portal): returns only the one bill that matches bill no + mobile / token
 create or replace function public.amaz_report(p_b text,p_m text default '',p_t text default '') returns jsonb language plpgsql security definer set search_path=public as $$
-declare bill jsonb; st jsonb; bid text; ph text; qp text; paid numeric:=0; due numeric; ver text[]; tids text[];
+declare bill jsonb; st jsonb; bid text; ph text; qp text; paid numeric:=0; due numeric; ver text[]; tids text[]; nw bigint:=(extract(epoch from clock_timestamp())*1000)::bigint; gn int; gt bigint; fk text; fn int; ft bigint;
 begin
   if coalesce(trim(p_b),'')='' then return jsonb_build_object('ok',false,'err','Bill number required'); end if;
+  select r.n,r.t into gn,gt from amaz_rl r where r.k='RPT'; gn:=coalesce(gn,0); gt:=coalesce(gt,0);
+  if nw-gt>60000 then gn:=0; gt:=nw; end if;
+  if gn>=200 then return jsonb_build_object('ok',false,'err','The report service is busy. Please try again in a minute.'); end if;
+  insert into amaz_rl(k,n,t) values('RPT',gn+1,gt) on conflict (k) do update set n=excluded.n,t=excluded.t;
   select j::jsonb into st from amaz_data where c='settings' and id='main' and d=0;
   if st is null or coalesce((st->>'portalOn')::boolean,false)=false then return jsonb_build_object('ok',false,'err','Online report service is not enabled'); end if;
   select j::jsonb into bill from amaz_data where c='bills' and d=0 and j ilike '%"no":"'||replace(trim(p_b),'%','')||'"%' and upper(j::jsonb->>'no')=upper(trim(p_b)) limit 1;
   if bill is null then return jsonb_build_object('ok',false,'err','Report not found. Please check the bill number.'); end if;
+  fk:='B:'||upper(left(trim(p_b),60)); select r.n,r.t into fn,ft from amaz_rl r where r.k=fk; fn:=coalesce(fn,0); ft:=coalesce(ft,0);
+  if nw-ft>3600000 then fn:=0; ft:=nw; end if;
   bid:=bill->>'id'; ph:=regexp_replace(coalesce(bill#>>'{pat,phone}',''),'\\D','','g'); qp:=regexp_replace(coalesce(p_m,''),'\\D','','g');
-  if not ((coalesce(p_t,'')<>'' and p_t=coalesce(bill->>'tok','')) or (length(qp)>=6 and length(ph)>=6 and right(ph,6)=right(qp,6))) then return jsonb_build_object('ok',false,'err','Mobile number does not match this bill'); end if;
+  if fn>=10 and not (coalesce(p_t,'')<>'' and p_t=coalesce(bill->>'tok','')) then return jsonb_build_object('ok',false,'err','Too many wrong attempts for this bill. Please try again after 1 hour.'); end if;
+  if not ((coalesce(p_t,'')<>'' and p_t=coalesce(bill->>'tok','')) or (length(qp)>=6 and length(ph)>=6 and right(ph,6)=right(qp,6))) then insert into amaz_rl(k,n,t) values(fk,fn+1,ft) on conflict (k) do update set n=excluded.n,t=excluded.t; return jsonb_build_object('ok',false,'err','Mobile number does not match this bill'); end if;
+  st:=st-array['licKey','perms','permPh','permCB','smsUrl','smsKey','smsSender','smsVia','smsAuto'];
+  bill:=bill-array['comm','mComm','pComm','discAp','byId','mediaId','poId','editedBy','editedAt','corpId'];
   if coalesce((bill->>'cancelled')::boolean,false) then return jsonb_build_object('ok',false,'err','This bill has been cancelled'); end if;
   select coalesce(sum((j::jsonb->>'amount')::numeric),0) into paid from amaz_data where c='payments' and d=0 and j like '%'||bid||'%' and j::jsonb->>'billId'=bid;
   due:=round(coalesce((bill->>'net')::numeric,0)-paid,2);
@@ -6010,6 +6052,7 @@ grant execute on function public.amaz_ping(text) to anon,authenticated;
 grant execute on function public.amaz_push(text,jsonb) to anon,authenticated;
 grant execute on function public.amaz_pull(text,bigint) to anon,authenticated;
 grant execute on function public.amaz_report(text,text,text) to anon,authenticated;
+grant execute on function public.amaz_rekey(text,text) to anon,authenticated;
 
 -- v1.6: attachments + daily cloud backups (kept out of the data table)
 create table if not exists public.amaz_files(p text primary key,data text,sz int not null default 0,ts bigint not null default 0);
@@ -6049,8 +6092,8 @@ grant execute on function public.amaz_fdel(text,text) to anon,authenticated;`;
 {const _cfg=Sync.cfg.bind(Sync);Sync.cfg=function(){const c=_cfg(),l=Local.get();return {...c,prov:l.prov==='sb'?'sb':'gas',akey:String(l.akey||'').trim()}}}
 Sync.enabled=function(){const c=this.cfg();return c.on&&/^https:\/\//.test(c.url)&&!!c.key&&(c.prov!=='sb'||!!c.akey)};
 {const _call=Sync.call.bind(Sync);Sync.call=async function(body,cfg){const c=cfg||this.cfg();if(c.prov!=='sb')return _call(body,c);
-  const base=c.url.replace(/\/+$/,'').replace(/\/rest\/v1.*$/,'');const fn={ping:'amaz_ping',push:'amaz_push',pull:'amaz_pull',fput:'amaz_fput',fget:'amaz_fget',flist:'amaz_flist',fdel:'amaz_fdel'}[body.action];if(!fn)throw new Error('Unknown action');
-  const A=body.action;const args=A==='push'?{p_key:c.key,p_rows:body.rows}:A==='pull'?{p_key:c.key,p_since:num(body.since)}:A==='fput'?{p_key:c.key,p_path:body.path,p_data:body.data}:A==='fget'||A==='fdel'?{p_key:c.key,p_path:body.path}:A==='flist'?{p_key:c.key,p_prefix:body.prefix||''}:{p_key:c.key};
+  const base=c.url.replace(/\/+$/,'').replace(/\/rest\/v1.*$/,'');const fn={ping:'amaz_ping',push:'amaz_push',pull:'amaz_pull',fput:'amaz_fput',fget:'amaz_fget',flist:'amaz_flist',fdel:'amaz_fdel',rekey:'amaz_rekey'}[body.action];if(!fn)throw new Error('Unknown action');
+  const A=body.action;const args=A==='push'?{p_key:c.key,p_rows:body.rows}:A==='pull'?{p_key:c.key,p_since:num(body.since)}:A==='fput'?{p_key:c.key,p_path:body.path,p_data:body.data}:A==='fget'||A==='fdel'?{p_key:c.key,p_path:body.path}:A==='flist'?{p_key:c.key,p_prefix:body.prefix||''}:A==='rekey'?{p_key:c.key,p_new:String(body.newKey||'')}:{p_key:c.key};
   const ctl=typeof AbortController!=='undefined'?new AbortController():null;const to=setTimeout(()=>ctl&&ctl.abort(),60000);
   try{const r=await fetch(base+'/rest/v1/rpc/'+fn,{method:'POST',headers:sbHead(c.akey),body:JSON.stringify(args),signal:ctl?ctl.signal:undefined,cache:'no-store'});
     let j=null;try{j=await r.json()}catch(e){}if(!r.ok){const m=j&&(j.message||j.hint||j.error)||'HTTP '+r.status;throw new Error(/amaz_|function|schema/i.test(m)?'Supabase setup not done - run the SQL code first ('+m+')':m)}
@@ -10145,29 +10188,69 @@ const catToItem=o=>({id:uid(),name:o.name,form:o.form,strength:o.str,generic:o.g
 async function catDlg(){if(!can('x_ph_master'))return noPerm('Add medicine items');const m=Modal.open('📚 Bangladesh medicine list',`<div class="muted" style="text-align:center;padding:30px">Loading the medicine list…</div>`,{w:'xl',foot:'<button class="btn btn-o" data-close>Close</button>'});
   let d;try{d=await phCat()}catch(e){Modal.close(m);return toast('This browser cannot open the medicine list — please use Chrome or Edge','err')}
   const comps=Object.entries(d.items.reduce((a,o)=>(a[o.company]=(a[o.company]||0)+1,a),{})).sort((a,b)=>a[0].localeCompare(b[0]));
-  const st={q:'',comp:'',sel:new Set(),shown:[]};
+  const st={q:'',comp:'',sel:new Set(),shown:[],hide:true,lim:300,all:[]};
   const body=$('.mbody',m)||m.querySelector('.modal-body')||m;const host=document.createElement('div');
   const box=m.querySelector('[data-close]').closest('.modal')||m;const cont=box.querySelector('.mb,.mbody,.modal-body,.mc')||null;
   const html=`<div class="muted" style="font-size:12.5px;margin-bottom:8px">${money(d.items.length).replace('.00','')} medicines of ${comps.length} companies with MRP. Search, tick and add — only the medicines you add go into your pharmacy (prices can be changed later). Prices are from the public medicine list: please check the MRP printed on the box.</div>
    <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><input id="cd_q" placeholder="🔍 Brand / generic / company (e.g. napa, omeprazole, square)" style="flex:2;min-width:220px"><select id="cd_c" style="flex:1;min-width:180px"><option value="">All companies</option>${comps.map(([c,n])=>`<option value="${esc(c)}">${esc(c)} (${n})</option>`).join('')}</select></div>
-   <div class="row" style="gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap"><label class="chk"><input type="checkbox" id="cd_all"> Select all shown</label><span class="muted" id="cd_info" style="font-size:12.5px"></span><span style="flex:1"></span><button class="btn btn-o btn-s" id="cd_comp" style="display:none"></button><button class="btn btn-a btn-s" id="cd_add" disabled>➕ Add selected</button></div>
-   <div id="cd_l" style="max-height:56vh;overflow:auto;border:1px solid var(--bd,#e2e8f0);border-radius:10px"></div>`;
+   <div class="row" style="gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap"><label class="chk"><input type="checkbox" id="cd_hide" checked> Hide already added</label><label class="chk"><input type="checkbox" id="cd_all"> Select all shown</label><span class="muted" id="cd_info" style="font-size:12.5px"></span><span style="flex:1"></span><button class="btn btn-o btn-s" id="cd_comp"></button><button class="btn btn-a btn-s" id="cd_add" disabled>➕ Add selected</button></div>
+   <div id="cd_l" style="max-height:56vh;overflow:auto;border:1px solid var(--bd,#e2e8f0);border-radius:10px"></div><div style="text-align:center;margin-top:8px"><button class="btn btn-o btn-s" id="cd_more" style="display:none"></button></div>`;
   const tgt=m.querySelector('.mb')||m.querySelector('.mbody')||m.querySelector('.modal-body')||m.querySelector('.muted').parentElement;tgt.innerHTML=html;
   const have=catHave();
-  const draw=()=>{const L=catFind(st.q,300,st.comp);st.shown=L;const tot=st.comp&&!st.q?d.items.filter(o=>o.company===st.comp).length:null;
-    $('#cd_l',m).innerHTML=L.length?`<table class="tbl"><thead><tr><th style="width:34px"></th><th>Medicine</th><th>Generic</th><th>Company</th><th class="r">MRP (Tk)</th></tr></thead><tbody>${L.map(o=>{const h=have.has(catKey(o.name,o.form,o.str));return `<tr${h?' style="opacity:.55"':''}><td>${h?'✓':`<input type="checkbox" data-i="${o.i}"${st.sel.has(o.i)?' checked':''}>`}</td><td><b>${esc(o.form+'. '+o.name)}</b> ${esc(o.str)}${o.pack?` <small class="muted">· ${o.pack}'s pack</small>`:''}${h?' <small class="muted">(already added)</small>':''}</td><td><small>${esc(o.generic)}</small></td><td><small>${esc(o.company)}</small></td><td class="r">${o.mrp?money(o.mrp):'<small class="muted">—</small>'}</td></tr>`}).join('')}</tbody></table>`:'<div class="muted" style="padding:24px;text-align:center">Nothing found</div>';
-    $('#cd_info',m).textContent=(L.length>=300?'First 300 shown — type more to narrow. ':'')+st.sel.size+' selected';$('#cd_add',m).disabled=!st.sel.size;$('#cd_add',m).textContent='➕ Add selected ('+st.sel.size+')';
-    const cb=$('#cd_comp',m);if(st.comp){const n=d.items.filter(o=>o.company===st.comp&&!have.has(catKey(o.name,o.form,o.str))).length;cb.style.display=n?'':'none';cb.textContent=`Add all of ${st.comp.replace(/ (Ltd|Limited|Pharmaceuticals?|Pharma|Laboratories)\.?.*$/i,'')} (${n})`}else cb.style.display='none';$('#cd_all',m).checked=false};
-  let tm;$('#cd_q',m).oninput=e=>{clearTimeout(tm);tm=setTimeout(()=>{st.q=e.target.value;draw()},180)};$('#cd_c',m).onchange=e=>{st.comp=e.target.value;draw()};
-  $('#cd_l',m).onchange=e=>{const c=e.target.closest('[data-i]');if(!c)return;const i=+c.dataset.i;c.checked?st.sel.add(i):st.sel.delete(i);$('#cd_info',m).textContent=st.sel.size+' selected';$('#cd_add',m).disabled=!st.sel.size;$('#cd_add',m).textContent='➕ Add selected ('+st.sel.size+')'};
-  $('#cd_all',m).onchange=e=>{st.shown.forEach(o=>{if(have.has(catKey(o.name,o.form,o.str)))return;e.target.checked?st.sel.add(o.i):st.sel.delete(o.i)});draw();$('#cd_all',m).checked=e.target.checked};
-  const addList=async L=>{L=L.filter(o=>!have.has(catKey(o.name,o.form,o.str)));if(!L.length)return toast('Already added','warn');if(L.length>300&&!await ask(`Add ${L.length} medicines to your pharmacy?\n\nTip: add only the medicines you sell — a very long list makes searching slower.`))return;
-    L.forEach(o=>{DB.put('phItems',catToItem(o));have.add(catKey(o.name,o.form,o.str))});log('Pharmacy items added from the medicine list',L.length+' items');toast(L.length+' medicine(s) added with MRP');st.sel.clear();draw()};
-  $('#cd_add',m).onclick=()=>addList([...st.sel].map(i=>d.items[i]));$('#cd_comp',m).onclick=()=>addList(d.items.filter(o=>o.company===st.comp));
+  const isH=o=>have.has(catKey(o.name,o.form,o.str));
+  const draw=()=>{const F=catFind(st.q,1e9,st.comp);st.all=F.filter(o=>!isH(o));const V=st.hide?st.all:F;const L=V.slice(0,st.lim);st.shown=L;
+    $('#cd_l',m).innerHTML=L.length?`<table class="tbl"><thead><tr><th style="width:34px"></th><th>Medicine</th><th>Generic</th><th>Company</th><th class="r">MRP (Tk)</th></tr></thead><tbody>${L.map(o=>{const h=isH(o);return `<tr${h?' style="opacity:.55"':''}><td>${h?'✓':`<input type="checkbox" data-i="${o.i}"${st.sel.has(o.i)?' checked':''}>`}</td><td><b>${esc(o.form+'. '+o.name)}</b> ${esc(o.str)}${o.pack?` <small class="muted">· ${o.pack}'s pack</small>`:''}${h?' <small class="muted">(already added)</small>':''}</td><td><small>${esc(o.generic)}</small></td><td><small>${esc(o.company)}</small></td><td class="r">${o.mrp?money(o.mrp):'<small class="muted">—</small>'}</td></tr>`}).join('')}</tbody></table>`:`<div class="muted" style="padding:24px;text-align:center">${F.length?'All medicines here are already added ✓':'Nothing found'}</div>`;
+    const mo=$('#cd_more',m);mo.style.display=V.length>L.length?'':'none';mo.textContent=`⬇ Show 300 more (${(V.length-L.length).toLocaleString()} left)`;
+    $('#cd_info',m).textContent=`${V.length.toLocaleString()} found · ${(F.length-st.all.length).toLocaleString()} already added · ${st.sel.size} selected`;$('#cd_add',m).disabled=!st.sel.size;$('#cd_add',m).textContent='➕ Add selected ('+st.sel.size+')';
+    const cb=$('#cd_comp',m);cb.style.display=st.all.length?'':'none';cb.textContent=`➕ Add all ${st.all.length.toLocaleString()}${st.comp?' of '+st.comp.replace(/ (Ltd|Limited|Pharmaceuticals?|Pharma|Laboratories)\.?.*$/i,''):st.q?' found':''}`;$('#cd_all',m).checked=false};
+  $('#cd_hide',m).onchange=e=>{st.hide=e.target.checked;st.lim=300;draw()};$('#cd_more',m).onclick=()=>{st.lim+=300;const sc=$('#cd_l',m).scrollTop;draw();$('#cd_l',m).scrollTop=sc};
+  let tm;$('#cd_q',m).oninput=e=>{clearTimeout(tm);tm=setTimeout(()=>{st.q=e.target.value;st.lim=300;draw()},200)};$('#cd_c',m).onchange=e=>{st.comp=e.target.value;st.lim=300;draw()};
+  $('#cd_l',m).onchange=e=>{const c=e.target.closest('[data-i]');if(!c)return;const i=+c.dataset.i;c.checked?st.sel.add(i):st.sel.delete(i);$('#cd_add',m).disabled=!st.sel.size;$('#cd_add',m).textContent='➕ Add selected ('+st.sel.size+')'};
+  $('#cd_all',m).onchange=e=>{const on=e.target.checked;st.shown.forEach(o=>{if(isH(o))return;on?st.sel.add(o.i):st.sel.delete(o.i)});const sc=$('#cd_l',m).scrollTop;draw();$('#cd_l',m).scrollTop=sc;$('#cd_all',m).checked=on};
+  let busy=false;const addList=async L=>{if(busy)return;L=L.filter(o=>!isH(o));if(!L.length)return toast('Already added','warn');if(L.length>300&&!await ask(`Add ${L.length.toLocaleString()} medicines to your pharmacy?\n\nThey sync to the cloud in the background. Tip: adding only the medicines you sell keeps searching fast.`))return;
+    busy=true;const bt=[$('#cd_add',m),$('#cd_comp',m)];bt.forEach(b=>b.disabled=true);let n=0;
+    for(let k=0;k<L.length;k+=400){L.slice(k,k+400).forEach(o=>{DB.put('phItems',catToItem(o));have.add(catKey(o.name,o.form,o.str));n++});$('#cd_info',m).textContent=`Adding… ${n.toLocaleString()} / ${L.length.toLocaleString()}`;await new Promise(r=>setTimeout(r,15))}
+    busy=false;bt.forEach(b=>b.disabled=false);log('Pharmacy items added from the medicine list',n+' items');toast(n.toLocaleString()+' medicine(s) added with MRP');st.sel.clear();st.lim=300;draw()};
+  $('#cd_add',m).onclick=()=>addList([...st.sel].map(i=>d.items[i]));$('#cd_comp',m).onclick=()=>addList(st.all.slice());
   const mo=new MutationObserver(()=>{if(!document.body.contains(m)){mo.disconnect();App.render()}});mo.observe(document.body,{childList:true,subtree:true});
   draw();setTimeout(()=>$('#cd_q',m).focus(),50)}
 
+CHANGELOG.unshift({v:'2.11.1',d:'2026-12-06',n:['Bangladesh medicine list: "Hide already added" (on by default) so the next medicines show after you add some; ⬇ Show 300 more; ➕ Add all … adds every medicine of the search / company / whole list (in the background with progress)']});
 CHANGELOG.unshift({v:'2.11.0',d:'2026-12-06',n:['Pharmacy → Medicine Items → 📚 Bangladesh medicine list: 22,700+ medicines of 232 companies built into the software (brand, form, strength, generic, company, MRP, pack size) — search, tick and add, or add all medicines of one company at once','Purchase: type any medicine name — medicines from the list show with 📚 and are added to your items with MRP in one tap','New item form: the name search also finds medicines from the list and fills form, strength, generic, company, MRP and unit','The list works offline and is not synced — only the medicines you add go to the cloud. Prices come from the public medicine list; please check the MRP printed on the box']});
+
+/* ===================== v2.12.0 — SECURITY (session, login lock, default password, strong cloud key) ===================== */
+const SECX={
+  rnd(n=32){const A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';const b=new Uint32Array(n);crypto.getRandomValues(b);let s='';for(const x of b)s+=A[x%A.length];return s},
+  dev(){let k=Local.get().ssk;if(!k){k=SECX.rnd(32);Local.set({ssk:k})}return k},
+  sig(u,n){return sha256('ss|'+u.id+'|'+n+'|'+String(u.pass||'')+'|'+SECX.dev())},
+  start(u){try{if(!u)return;const n=SECX.rnd(24);sessionStorage.setItem('amazdiag_ss',n+'.'+SECX.sig(u,n))}catch(e){}},
+  ok(u){try{const v=String(sessionStorage.getItem('amazdiag_ss')||'');const i=v.indexOf('.');return i>0&&v.slice(i+1)===SECX.sig(u,v.slice(0,i))}catch(e){return false}},
+  weak(k){return String(k||'').length<16}};
+/* login keeps a secret session mark (wrong-password lock and default-password change already exist since v2.2.0) */
+{const _l=Auth.login.bind(Auth);Auth.login=function(u,p){const ok=_l(u,p);if(ok)SECX.start(Auth.user);return ok}}
+/* 2) a page reload keeps the login only with the secret session mark (typing a user id in DevTools is not enough) */
+{const _r=Auth.restore.bind(Auth);Auth.restore=function(){if(!_r())return false;if(SECX.ok(Auth.user))return true;Auth.user=null;try{sessionStorage.removeItem('amazdiag_uid');sessionStorage.removeItem('amazdiag_ss')}catch(e){}return false}}
+{const _o=Auth.logout.bind(Auth);Auth.logout=function(){try{sessionStorage.removeItem('amazdiag_ss')}catch(e){}return _o()}}
+{const _rr=App.render.bind(App);App.render=function(){const x=_rr.apply(App,arguments);try{if(Auth.user){const cur=DB.get('users',Auth.user.id);if(cur&&cur.pass!==Auth.user.pass)Auth.user={...Auth.user,pass:cur.pass};if(!SECX.ok(Auth.user))SECX.start(Auth.user)}}catch(e){}return x}}
+{const _sa=startApp;startApp=function(){const r=_sa.apply(this,arguments);
+  setTimeout(()=>{try{const c=Sync.cfg();if(Auth.user&&Auth.user.role==='admin'&&Sync.enabled()&&c.prov!=='lan'&&SECX.weak(c.key)&&Local.get().weakTold!==today()){Local.set({weakTold:today()});toast('Security: the cloud secret key is weak — change it from Backup and Cloud → 🔐 Cloud secret key','warn')}}catch(e){}},5000);return r}}
+/* 4) strong cloud key: generator in Cloud Setup + change key (rekey) on Backup and Cloud */
+setInterval(()=>{document.querySelectorAll('#cl_k:not([data-kg])').forEach(inp=>{inp.dataset.kg=1;const w=document.createElement('div');w.style.cssText='display:flex;gap:8px;align-items:center;margin-top:5px;flex-wrap:wrap';
+  w.innerHTML='<button type="button" class="btn btn-o btn-s">🔑 Generate strong key</button><small class="kgs"></small>';(inp.closest('.f')||inp.parentElement).appendChild(w);const st=w.querySelector('.kgs');
+  const upd=()=>{const v=inp.value;st.innerHTML=!v?'':SECX.weak(v)?'<span style="color:#dc2626">⚠ Weak key — use 16 or more characters (press Generate)</span>':'<span style="color:#047857">✓ Strong key</span>'};inp.addEventListener('input',upd);upd();
+  w.querySelector('button').onclick=async()=>{if(inp.value&&!await ask('Make a new key?\n\nOnly for a NEW cloud. If this cloud is already in use, keep the same key here — change it later from Backup and Cloud → 🔐 Cloud secret key.'))return;
+    inp.value=SECX.rnd(32);inp.type='text';upd();try{await navigator.clipboard.writeText(inp.value);toast('Key copied — keep it safe and enter the same key on every computer')}catch(e){}}})},700);
+async function secRekey(){if(!navigator.onLine)return toast('Internet is needed','err');
+  if(!await ask('Change the cloud secret key?\n\n1) First update the server code to v2.12 (Apps Script: new deployment version / Supabase: run the SQL again).\n2) After this, enter the new key on every other computer and phone, otherwise they stop syncing.'))return;
+  const nk=SECX.rnd(32);try{await Sync.call({action:'rekey',newKey:nk})}catch(e){return toast(/Unknown action|function|setup|schema/i.test(e.message)?'Update the server code first (Apps Script new deployment version / Supabase SQL) — then try again':'Could not change the key: '+e.message,'err')}
+  Local.set({key:nk});log('Cloud secret key changed','');
+  const m=Modal.open('✓ New cloud secret key',`<p style="margin-top:0">The cloud now uses this key. Enter it on <b>every other computer and phone</b>: Backup and Cloud (or login page → Cloud setup) → Secret Key.</p><div style="font-family:monospace;font-size:18px;background:#f1f5f9;border-radius:8px;padding:12px;word-break:break-all;user-select:all">${esc(nk)}</div>`,{w:'sm',foot:'<button class="btn btn-o" id="sk_cp">📋 Copy</button><button class="btn btn-a" data-close>Done</button>'});
+  $('#sk_cp',m).onclick=async()=>{try{await navigator.clipboard.writeText(nk);toast('Copied')}catch(e){toast('Select the key and copy','warn')}};App.render()}
+{const _b=SCREENS.backup.render;SCREENS.backup.render=function(el,...a){const r=_b.call(this,el,...a);try{const c=Sync.cfg();if(Auth.user&&Auth.user.role==='admin'&&c.key&&c.prov!=='lan'){const d=document.createElement('div');d.className='card';
+  d.innerHTML=`<div class="ch">🔐 Cloud secret key<span class="sp"></span><button class="btn btn-a btn-s" id="sk_ch">🔑 Change to a new strong key</button></div><div>${SECX.weak(c.key)?`<b style="color:#dc2626">⚠ Weak key (${String(c.key).length} characters).</b> A bot could guess it — change it to a 32-character key.`:`<b style="color:#047857">✓ Strong key (${String(c.key).length} characters).</b>`}</div><div class="muted" style="font-size:12px;margin-top:6px">Before changing: update the server code (Google Apps Script: new deployment version · Supabase: run the SQL again). After changing: enter the new key on every other computer and phone.</div>`;
+  el.prepend(d);$('#sk_ch',d).onclick=secRekey}}catch(e){}return r}}
+
+CHANGELOG.unshift({v:'2.12.0',d:'2026-12-07',n:['Security: the online report no longer sends secret settings (SMS gateway key, license key, permissions) or the doctor / media / PO commission of the bill to the patient — server code update needed (Apps Script new deployment version / Supabase SQL)','Security: online report — after 10 wrong mobile numbers a bill is locked for 1 hour (the QR link still works); at most 200 report requests a minute so bots cannot use up the cloud','Security: cloud secret key — 🔑 Generate strong key (32 characters) in Cloud Setup, weak-key warning, and 🔐 Change to a new strong key on Backup and Cloud. With a weak key the server slows down wrong keys and locks for 15 minutes after 300 wrong keys','Security: after a page reload the login is kept only with a secret session mark — writing a user id in the browser tools no longer opens the software without a password']});
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>

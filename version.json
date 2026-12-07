@@ -1,5 +1,5 @@
 {
-  "version": "2.11.0",
-  "date": "2026-12-06",
-  "notes": "Pharmacy: built-in Bangladesh medicine list (22,700+ with MRP)"
+  "version": "2.12.0",
+  "date": "2026-12-07",
+  "notes": "Security update: online report leak fixed, report rate limit, strong cloud key, session protection"
 }
