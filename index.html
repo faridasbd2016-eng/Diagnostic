@@ -10843,6 +10843,11 @@ const ECV=(()=>{
   return ECV.verify(LIC_PUB,b64uDec(x.sig),new TextEncoder().encode(x.body))?{ok:true,p:x.p,key:x.key}:{ok:false,err:'Key signature is invalid (fake or modified key)'}}}
 
 CHANGELOG.unshift({v:'2.14.5',d:'2026-12-13',n:['License key now works on every computer of the Local Server (opened as http://192.168.x.x:8787): the browser does not give its security tools on such addresses, so the key is now checked by the software itself — no internet needed']});
+/* v2.14.6 — a new version on GitHub is noticed within a few minutes (before: only every 6 hours) */
+{let last=0;
+  const chk=()=>{if(!Auth.user||document.hidden||navigator.onLine===false)return;if(Date.now()-last<60000)return;last=Date.now();try{updCheck(false)}catch(e){}};
+  setInterval(chk,5*60e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});window.addEventListener('focus',chk);window.addEventListener('online',()=>setTimeout(chk,3000));}
+CHANGELOG.unshift({v:'2.14.6',d:'2026-12-13',n:['Update notice comes within about 5 minutes after a new version is uploaded to GitHub (and at once when you come back to the software window) — before it was checked only every 6 hours','"Later" hides the notice for 2 hours, then it reminds again']});
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>
