@@ -9329,7 +9329,7 @@ table.sh .r{text-align:right}table.sh .c{text-align:center}
 /* ---------- invoice / receipt / report CSS ---------- */
 const DOC_CSS=`.iv{color:#000}
 .iv-top{display:flex;align-items:center;gap:8px;margin:0 0 6px}.iv-top>div{flex:1 1 0}
-.iv-bc svg{height:30px;width:auto;max-width:58mm;display:block}.iv-bn{font-size:9px;letter-spacing:2px;margin-top:1px}
+.iv-bc svg{height:30px;width:auto;max-width:58mm;display:block}.iv-bn{font-size:13px;font-weight:800;letter-spacing:2px;margin-top:1px}.iv-no{font-size:17px;letter-spacing:.6px}.iv-id{font-size:14px;letter-spacing:.4px}.iv-h .iv-no{font-size:14px}.iv-h .iv-id{font-size:12px}.iv-h .iv-bn{font-size:11px}
 .iv-tt{text-align:center}.iv-tt span{display:inline-block;border:1.6px solid #000;padding:4px 16px;font-weight:800;font-size:14px;letter-spacing:1.2px;white-space:nowrap}.iv-tt small{display:block;font-size:10px;margin-top:2px;font-weight:600}
 .iv-dt{text-align:right;font-size:11px;line-height:1.45}
 .iv-pi{width:100%;border-collapse:collapse;border:1.2px solid #000;margin-bottom:7px;table-layout:fixed}.iv-pi th{width:16%;text-align:left;font-weight:600;padding:3px 6px;background:#eef1f4;border:1px solid #999;font-size:11.5px;white-space:nowrap}
@@ -9340,7 +9340,7 @@ const DOC_CSS=`.iv{color:#000}
 .iv-tot .g td{font-weight:800;font-size:13px;background:#e4e8ee;border-top:1.4px solid #000;border-bottom:1.4px solid #000}.iv-tot .d td{font-weight:800;font-size:13px}
 .iv-stw{display:flex;align-items:center;gap:12px;margin-top:5px}.iv-stw{justify-content:space-between}.iv-st{display:inline-block;border:2.4px solid #000;border-radius:6px;padding:4px 18px;font-weight:900;font-size:20px;letter-spacing:3px;text-align:center;line-height:1.1;margin-left:auto}.iv-st.paid{color:#15803d!important;border-color:#15803d}.iv-st.due,.iv-st.cancelled{color:#dc2626!important;border-color:#dc2626}.iv-st small{display:block;font-size:11px;letter-spacing:.3px}
 .iv-dlv{border:1px dashed #000;display:inline-block;padding:2px 8px}
-.iv-sig{margin-top:40px}.rm2{display:flex;gap:4px;margin-top:9px;align-items:stretch}.rm2>i{flex:none;font-style:normal;font-weight:800;font-size:9.5px;writing-mode:horizontal-tb;display:flex;align-items:center;padding-right:2px}.rm2>div{flex:1 1 0;min-width:0;border:1px solid #000;border-radius:4px;padding:2px 5px;display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:9.5px;line-height:1.15}.rm2 span{font-weight:600}.rm2 b{font-size:12.5px;white-space:nowrap}
+.iv-sig{margin-top:40px}.rm2{display:flex;gap:4px;margin-top:9px;align-items:stretch}.rm2>i{flex:none;font-style:normal;font-weight:800;font-size:9.5px;writing-mode:horizontal-tb;display:flex;align-items:center;padding-right:2px}.rm2>div{flex:1 1 0;min-width:0;border:1px solid #000;border-radius:4px;padding:2px 5px;display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:9.5px;line-height:1.15}.rm2 span{font-weight:600}.rm2 b{font-size:12.5px;white-space:nowrap}.rm2.big{display:flex;gap:5px;margin-top:13px;align-items:stretch}.rm2.big>i{flex:none;font-style:normal;font-weight:800;font-size:11px;line-height:1.2;writing-mode:horizontal-tb;display:flex;align-items:center;padding-right:3px}.rm2.big>div{flex:1 1 0;min-width:0;border:1.3px solid #000;border-radius:6px;padding:4px 4px;min-height:18mm;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:3px;font-size:11.5px;line-height:1.15}.rm2.big span{font-weight:600}.rm2.big b{font-size:24px;line-height:1;white-space:nowrap}
 .iv-h .iv-pi td,.iv-h .iv-it td{padding:2px 5px;font-size:11px}.iv-h .iv-pi th,.iv-h .iv-it th{padding:2px 5px;font-size:10.5px}.iv-h .iv-tt span{font-size:12.5px;padding:2px 12px}.iv-h .iv-st{font-size:15px}
 .sm:not(.zd) .iv-pi th,.sm:not(.zd) .iv-pi td,.sm:not(.zd) .iv-it td,.sm:not(.zd) .iv-tot td{font-size:10.5px;padding:2px 4px}.sm:not(.zd) .iv-it th{font-size:9.5px;padding:3px 4px}.sm:not(.zd) .iv-tt span{font-size:12px;padding:3px 10px}.sm:not(.zd) .iv-dt{font-size:9.5px}.sm:not(.zd) .iv-tot{width:50%}.sm:not(.zd) .iv-st{font-size:15px}.sm:not(.zd) .iv-bc svg{height:24px}`;
 const RPT_CSS2=`.rpage{break-after:auto!important;page-break-after:auto!important}.rpage+.rpage{break-before:page;page-break-before:always}
@@ -9447,12 +9447,12 @@ function invCore(id){const b=DB.get('bills',id);if(!b)return;const s=S();if(s.in
    <div class="iv-top"><div class="iv-bc">${s.showBarcode!==false?barcodeSVG(b.no,half?24:30,1.2)+`<div class="iv-bn">${esc(b.no)}</div>`:''}</div>
     <div class="iv-tt"><span>${b.cancelled?'CANCELLED BILL':'INVOICE / MONEY RECEIPT'}</span>${copy?`<small>${esc(copy)}</small>`:''}</div>
     <div class="iv-dt"><div><b>Date:</b> ${fmtDT(b.ts)}</div><div><b>Prepared by:</b> ${esc(b.by||'')}</div></div></div>
-   <table class="iv-pi"><tr><th>Patient ID</th><td>${esc(pat.pid||'')}</td><th>Bill No</th><td><b>${esc(b.no)}</b></td></tr>
+   <table class="iv-pi"><tr><th>Patient ID</th><td><b class="iv-id">${esc(pat.pid||'')}</b></td><th>Bill No</th><td><b class="iv-no">${esc(b.no)}</b></td></tr>
     <tr><th>Patient Name</th><td><b>${esc(pat.name||'')}</b></td><th>Mobile</th><td>${esc(pat.phone||'')}</td></tr>
     <tr><th>Age / Sex</th><td>${esc(ageStr(pat))} / ${esc(sexStr(pat.sex))}</td><th>Delivery</th><td><b>${esc(fmtD(b.dlvDate)+' '+t12(b.dlvTime))}</b></td></tr>
     <tr><th>Refd. By</th><td colspan="3"><b>${esc(refFull(b))}</b></td></tr>${pat.address&&!half?`<tr><th>Address</th><td colspan="3">${esc(pat.address)}</td></tr>`:''}</table>
-   <table class="iv-it"><thead><tr><th style="width:7%;text-align:center">SL</th><th style="width:13%">Code</th><th>Investigation / Service</th>${half?'':'<th style="width:22%">Department</th>'}<th style="width:17%;text-align:right">Amount (Tk)</th></tr></thead>
-    <tbody>${(b.items||[]).map((i,n)=>`<tr><td style="text-align:center">${n+1}</td><td>${esc(i.code||'')}</td><td>${esc(i.name)}${i.pkgIds?` <i style="font-size:10px">(${esc(i.pkgIds.map(x=>(DB.get('tests',x)||{code:''}).code).join(', '))})</i>`:''}</td>${half?'':`<td>${esc(i.deptId?deptName(i.deptId):'')}</td>`}<td style="text-align:right">${money(i.price)}</td></tr>`).join('')}</tbody></table>
+   <table class="iv-it"><thead><tr><th style="width:7%;text-align:center">SL</th><th style="width:14%">Code</th><th>Investigation / Service</th><th style="width:19%;text-align:right">Amount (Tk)</th></tr></thead>
+    <tbody>${(b.items||[]).map((i,n)=>`<tr><td style="text-align:center">${n+1}</td><td>${esc(i.code||'')}</td><td>${esc(i.name)}${i.pkgIds?` <i style="font-size:10px">(${esc(i.pkgIds.map(x=>(DB.get('tests',x)||{code:''}).code).join(', '))})</i>`:''}</td><td style="text-align:right">${money(i.price)}</td></tr>`).join('')}</tbody></table>
    <div class="iv-bot"><div class="iv-l"><div><b>In Words:</b> ${esc(inWords(b.net))}</div>
      ${pays.length?`<div><b>Payment:</b> ${pays.map(p=>`${fmtD(p.date)} · ${esc(p.mode||'')} · Tk ${money(p.amount)}`).join(' | ')}</div>`:''}
      ${b.note?`<div><b>Note:</b> ${esc(b.note)}</div>`:''}
@@ -9460,7 +9460,7 @@ function invCore(id){const b=DB.get('bills',id);if(!b)return;const s=S();if(s.in
     <table class="iv-tot"><tr><td>Total Amount</td><td>${money(b.sub)}</td></tr>${num(b.disc)?`<tr><td>Discount</td><td>${money(b.disc)}</td></tr>`:''}
      ${num(b.vatAmt)?`<tr><td>VAT (${num(b.vatPct)}%)</td><td>${money(b.vatAmt)}</td></tr>`:''}${num(b.urg)?`<tr><td>Urgent Fee</td><td>${money(b.urg)}</td></tr>`:''}
      <tr class="g"><td>Net Payable</td><td>${money(b.net)}</td></tr><tr><td>Paid</td><td>${money(paid)}</td></tr><tr class="d"><td>Due</td><td>${money(due)}</td></tr></table></div>
-   ${!half&&Print.roomStrip?Print.roomStrip():''}</div>`;
+   ${!half&&Print.roomStrip?Print.roomStrip((b.items||[]).length<=14):''}</div>`;
   const sig=`<div class="sig iv-sig"><div><b>Received By: ${esc(b.by||'')}</b></div><div><b>Authorized Signature</b></div></div>`;
   if(s.invPaper==='A4'&&num(s.invCopies)===2){const plain=padCfg('inv').mode==='plain';const h=plain?`<div style="transform:scale(.82);transform-origin:left top;width:122%;margin-bottom:-14px">${lhHtml()}</div>`:'';
     const half=c=>`<div class="pg-half"><div>${h}${one(c,true)}</div><div class="pg-end">${sig.replace('iv-sig','iv-sig" style="margin-top:14px')}${s.invNote?Print.foot(s.invNote):''}</div></div>`;
@@ -9468,8 +9468,8 @@ function invCore(id){const b=DB.get('bills',id);if(!b)return;const s=S();if(s.in
   Print.go(`${LH_MARK}<div class="pg-fill"><div class="pg-main">${one('')}</div><div class="pg-end">${sig}${s.invNote?Print.foot(s.invNote):''}</div></div>`,{page:s.invPaper==='A5'?'A5':'A4',title:b.no})}
 Print.invoice=withPaperLayout('inv',withPad('inv',invCore));
 
-Print.roomStrip=function(){const L=String(S().roomInfo||'').split('\n').map(x=>x.trim()).filter(Boolean);if(!L.length)return '';
-  return `<div class="rm2"><i>ROOM<br>NO.</i>${L.map(l=>{const i=l.lastIndexOf(':');const a=(i>0?l.slice(0,i):l).trim().replace(/\s*room$/i,''),b=i>0?l.slice(i+1).trim():'';return `<div><span>${esc(a)}</span>${b?`<b>${esc(b)}</b>`:''}</div>`}).join('')}</div>`};
+Print.roomStrip=function(big){const L=String(S().roomInfo||'').split('\n').map(x=>x.trim()).filter(Boolean);if(!L.length)return '';
+  return `<div class="rm2${big?' big':''}"><i>ROOM<br>NO.</i>${L.map(l=>{const i=l.lastIndexOf(':');const a=(i>0?l.slice(0,i):l).trim().replace(/\s*room$/i,''),b=i>0?l.slice(i+1).trim():'';return `<div><span>${esc(a)}</span>${b?`<b>${esc(b)}</b>`:''}</div>`}).join('')}</div>`};
 /* ---------- PRESCRIPTION (A5 / A4) ---------- */
 const RX_CSS=`.rxh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.rx-doc{flex:1;min-width:0}.rx-dn{font-size:21px;font-weight:800;color:#0b2545;white-space:nowrap;overflow:hidden;line-height:1.15}
 .rx-dg{font-size:11.5px;font-weight:700;white-space:pre-line;line-height:1.3}.rx-sp{font-size:11px;font-style:italic;white-space:pre-line}.rx-bm{font-size:10px;margin-top:1px}
@@ -10876,6 +10876,28 @@ CHANGELOG.unshift({v:'2.14.5',d:'2026-12-13',n:['License key now works on every 
 CHANGELOG.unshift({v:'2.14.6',d:'2026-12-13',n:['Update notice comes within about 5 minutes after a new version is uploaded to GitHub (and at once when you come back to the software window) — before it was checked only every 6 hours','"Later" hides the notice for 2 hours, then it reminds again']});
 CHANGELOG.unshift({v:'2.14.7',d:'2026-12-13',n:['📺 One TV can now show any number of doctors: 1–3 doctors big, 4–6 doctors in a 3 × 2 grid, more than 6 doctors in pages of 6 that change every 12 seconds','When a serial is called the TV jumps to that doctor\'s page and shows a big "Now calling" box (serial, patient name, room, doctor) while the voice is said','Several 2nd-screen TV windows can be open at the same time, each with its own doctors']});
 CHANGELOG.unshift({v:'2.14.8',d:'2026-12-13',n:['TV on 2nd screen: when the TV is in Duplicate mode (showing the same as the computer) the software now explains how to change it — Windows key + P → Extend; then the TV shows only the serial and the computer stays free for work','In Chrome / Edge the TV window goes to the TV screen by itself (allow "manage windows on all your displays" once)']});
+/* v2.15.0 — New Bill: patient fields in 3 equal columns, edges in one line (as arranged by the client)
+   Name | Age (Y/M/D) | Gender + Delivery
+   Phone | Address | Corporate / Panel
+   Refd. By | Media | P.O
+   Test / Investigation (width of 2 columns) */
+{const css=`<style id="bf3_css">.bfc .nb .frm.bf3{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px 14px!important}.bfc .nb .frm.bf3>*{grid-column:auto!important;min-width:0}
+.bfc .bf3pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;min-width:0}.bfc .bf3pair>label.f{min-width:0;grid-column:auto!important}
+.bfc .frm.bf3 .row{min-width:0}.bfc .frm.bf3 #bf_ay,.bfc .frm.bf3 #bf_am,.bfc .frm.bf3 #bf_ad{min-width:0;flex:1 1 0;padding-left:6px;padding-right:4px}
+.bfc .tsr.bf3t{gap:14px!important}.bfc .tsr.bf3t>label.f{flex:0 0 calc((100% - 28px) / 3 * 2 + 14px)!important;max-width:calc((100% - 28px) / 3 * 2 + 14px)}.bfc .tsr.bf3t>.chips{flex:1 1 0!important;min-width:0}
+@media(max-width:760px){.bfc .nb .frm.bf3{grid-template-columns:minmax(0,1fr)!important}.bfc .tsr.bf3t{flex-wrap:wrap}.bfc .tsr.bf3t>label.f{flex:1 1 100%!important;max-width:none}}</style>`;
+  const _m=BillForm.mount;BillForm.mount=function(el,p={}){const r=_m.apply(this,arguments);try{
+    const card=$('.bfc',el)||$('.card',el);const frm=card&&$('.nb .frm',card);if(!frm)return r;if(!$('#bf3_css'))document.head.insertAdjacentHTML('beforeend',css);
+    const L=id=>{const x=$('#'+id,frm);return x?x.closest('label.f'):null};
+    const n=L('bf_name'),ph=L('bf_phone'),ag=L('bf_ay'),sx=L('bf_sex'),dd=L('bf_dd'),ad=L('bf_addr'),co=L('bf_corp'),rf=L('bf_ref'),md=L('bf_med'),po=L('bf_po');
+    if(!(n&&ph&&ag&&sx&&dd&&ad&&co&&rf&&md&&po))return r;
+    const pair=document.createElement('div');pair.className='bf3pair';pair.appendChild(sx);pair.appendChild(dd);
+    const rest=[...frm.children].filter(x=>![n,ph,ag,ad,co,rf,md,po].includes(x));
+    [n,ag,pair,ph,ad,co,rf,md,po].forEach(x=>frm.appendChild(x));rest.forEach(x=>frm.appendChild(x));
+    frm.classList.remove('bf24');frm.classList.add('bf3');
+    const ts=$('#tsrch',card),tr=ts&&ts.closest('.tsr');if(tr)tr.classList.add('bf3t');
+  }catch(e){console.warn(e)}return r}}
+CHANGELOG.unshift({v:'2.15.0',d:'2026-12-13',n:['New Bill: patient fields in 3 equal columns with the edges in one line — Name · Age · Gender + Delivery / Phone · Address · Corporate / Refd. By · Media · P.O; Test / Investigation is as wide as 2 columns','Invoice: Department column removed — the test name column is wider','Invoice: Bill No and Patient ID printed bigger (also under the barcode) so the lab / ultra room can read them easily','Invoice: room boxes at the bottom are taller with a big room number']});
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>
