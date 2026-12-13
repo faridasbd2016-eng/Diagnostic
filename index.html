@@ -4259,7 +4259,7 @@ Print.receipt=function(payId){const p=DB.get('payments',payId);if(!p)return;cons
    <tr><td>Bill No</td><td>: <b>${esc(b.no)}</b></td><td>Bill Date</td><td>: ${fmtD(b.date)}</td></tr><tr><td>Patient Name</td><td>: <b>${esc(b.pat.name)}</b></td><td>Patient ID</td><td>: ${esc(b.pat.pid||'')}</td></tr><tr><td>Mobile</td><td>: ${esc(b.pat.phone||'')}</td><td>Payment Mode</td><td>: ${esc(p.mode)}</td></tr></table>
    <table class="grid"><tr><td>Net Bill Amount</td><td class="r">${money(b.net)}</td></tr><tr><td>Paid Before This Receipt</td><td class="r">${money(paid-num(p.amount))}</td></tr><tr><td class="b">Amount Received Now</td><td class="r b" style="font-size:15px">${money(p.amount)}</td></tr><tr><td class="b">Due After This Payment</td><td class="r b">${money(due)}</td></tr></table>
    <div style="margin-top:6px;font-size:12px"><b>In Words:</b> ${esc(inWords(p.amount))}</div><div style="margin-top:6px">${due<=0?'<span class="stamp" style="color:#15803d">PAID</span>':`<span class="stamp" style="color:#b91c1c">DUE<br><span style="font-size:14.5px;letter-spacing:.3px">TK- ${money(due)}</span></span>`}</div>
-   <div class="sig" style="margin-top:30px"><div><b>Received By: ${esc(p.by||'')}</b></div><div><b>Authorized Signature</b></div></div>${this.roomStrip()}${this.foot()}`;
+   <div class="sig" style="margin-top:30px"><div><b>Received By: ${esc(p.by||'')}</b></div><div><b>Authorized Signature</b></div></div>${this.roomStrip(false,b)}${this.foot()}`;
   this.go(body,{page:'A5',margin:'8mm',title:'Receipt '+b.no})};
 Print.roomStrip=function(){const L=String(S().roomInfo||'').split('\n').map(x=>x.trim()).filter(Boolean);if(!L.length)return '';
   return `<div style="display:flex;gap:6px;margin-top:12px">${L.map(l=>{const i=l.lastIndexOf(':');const a=i>0?l.slice(0,i):l,b=i>0?l.slice(i+1):'';return `<div style="flex:1 1 0;min-width:0;border:1.2px solid #000;border-radius:6px;padding:4px 6px;text-align:center;line-height:1.25"><div style="font-size:10.5px;font-weight:bold">${esc(a.trim())}</div>${b.trim()?`${/room/i.test(a)?'':'<div style="font-size:10px">Room</div>'}<div style="font-size:15px;font-weight:bold">${esc(b.trim())}</div>`:''}</div>`}).join('')}</div>`};
@@ -4283,7 +4283,7 @@ function psumRender(el,o){const st=o.st;const refs=DB.all('referrers');const opt
   const read=()=>{st.q=$('#ps_q').value;st.doc=$('#ps_d').value;st.med=$('#ps_m').value;st.po=$('#ps_p').value;st.test=$('#ps_t').value;st.from=$('#ps_f').value||'2000-01-01';st.to=$('#ps_to').value||today();if($('#ps_due'))st.due=$('#ps_due').checked};
   $('#ps_go').onclick=()=>{read();App.render()};$('#ps_rs').onclick=()=>{Object.assign(st,o.def());App.render()};['ps_d','ps_m','ps_p','ps_t','ps_f','ps_to','ps_due'].forEach(i=>{const e=$('#'+i);if(e)e.onchange=()=>{read();App.render()}});
   let tmr;$('#ps_q').oninput=()=>{clearTimeout(tmr);tmr=setTimeout(()=>{read();draw()},250)};
-  const rowsOf=()=>{const q=st.q.trim().toLowerCase();return DB.all('bills').filter(b=>!b.cancelled&&b.date>=st.from&&b.date<=st.to&&(!st.doc||b.refId===st.doc)&&(!st.med||b.mediaId===st.med)&&(!st.po||b.poId===st.po)&&(!st.test||expandTests(b.items).some(t=>t.testId===st.test)||b.items.some(i=>i.testId===st.test))&&(!(st.due||o.fixedDue)||billDue(b)>0)
+  const rowsOf=()=>{const q=st.q.trim().toLowerCase();return DB.all('bills').filter(b=>!b.cancelled&&b.date>=st.from&&b.date<=st.to&&(!st.doc||b.refId===st.doc)&&(!st.med||b.mediaId===st.med)&&(!st.po||b.poId===st.po)&&(!st.test||expandTests(b.items).some(t=>t.testId===st.test)||b.items.some(i=>i.testId===st.test))&&(!st.user||(b.by||'')===st.user)&&(!(st.due||o.fixedDue)||billDue(b)>0)
     &&(!q||[b.no,b.pat.name,b.pat.pid,b.pat.phone,refLabel(b),partyName(b.mediaId),partyName(b.poId)].some(v=>String(v||'').toLowerCase().includes(q)))).sort((a,b)=>b.ts-a.ts)};
   const cols=[{t:'Bill No',v:b=>b.no,h:b=>`<a class="ib" data-act="${billDue(b)>0?'pay':'v'}" data-id="${b.id}" title="${billDue(b)>0?'Click to collect due':'Bill details'}" style="${billDue(b)>0?'color:#dc2626':''}">${esc(b.no)}</a><br><small class="muted">${fmtD(b.date)}</small>`},
     {t:'Patient',v:b=>b.pat.name,h:b=>`<b>${esc(b.pat.name)}</b><br><small class="muted">${esc(b.pat.pid||'')} · ${esc(ageStr(b.pat))}</small>`},{t:'Phone',v:b=>b.pat.phone},{t:'Test Name',v:b=>b.items.map(i=>i.name).join(', '),h:b=>`<small>${esc(b.items.map(i=>i.name).join(', '))}</small>`},
@@ -4300,9 +4300,9 @@ function psumRender(el,o){const st=o.st;const refs=DB.all('referrers');const opt
 function testDetails(billId){const b=DB.get('bills',billId);if(!b)return;const res=Idx.results(billId);
   const m=Modal.open('Test Details - '+b.no,`<div class="pstrip">${patStrip(b)}</div><div class="twrap"><table class="tbl"><thead><tr><th>Test</th><th>Department</th><th>Status</th><th>Result by</th><th>Verified</th><th>Delivered</th></tr></thead><tbody>${res.map(r=>`<tr><td>${esc(r.testName)}</td><td>${esc(deptName(r.deptId))}</td><td>${badge(r.status)}</td><td><small>${esc(r.doneBy||'')} ${fmtDT(r.doneAt)}</small></td><td><small>${esc(r.verifiedBy||'')}</small></td><td><small>${fmtDT(r.deliveredAt)}</small></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No lab tests</td></tr>'}</tbody></table></div>`,
    {w:'lg',focus:false,foot:`<button class="btn btn-o" data-close>Close</button>${res.some(r=>canPrintResult(r))?'<button class="btn btn-a" id="td_v">📄 View Report</button>':''}`});if($('#td_v',m))$('#td_v',m).onclick=()=>viewReportModal(billId,null)}
-const psDef=()=>({q:'',doc:'',med:'',po:'',test:'',from:today(),to:today(),due:false,_d:today()});
+const psDef=()=>({q:'',doc:'',med:'',po:'',test:'',user:'',from:today(),to:today(),due:false,_d:today()});
 SCREENS.psum={t:'Patient Summary',st:psDef(),render(el){psumRender(el,{st:this.st,def:psDef,title:'Investigation Financial Statement (Patient Test-wise Statement)',ptitle:'Patient Test-wise Statement'})}};
-const dlDef=()=>({q:'',doc:'',med:'',po:'',test:'',from:today(),to:today(),due:true,_d:today()});
+const dlDef=()=>({q:'',doc:'',med:'',po:'',test:'',user:'',from:today(),to:today(),due:true,_d:today()});
 SCREENS.duelist={t:'Due List',st:dlDef(),render(el){psumRender(el,{st:this.st,def:dlDef,fixedDue:true,title:'Due List - click the bill no to collect',ptitle:'Due List'})}};
 
 /* ---------- Test Wise statement ---------- */
@@ -9460,7 +9460,7 @@ function invCore(id){const b=DB.get('bills',id);if(!b)return;const s=S();if(s.in
     <table class="iv-tot"><tr><td>Total Amount</td><td>${money(b.sub)}</td></tr>${num(b.disc)?`<tr><td>Discount</td><td>${money(b.disc)}</td></tr>`:''}
      ${num(b.vatAmt)?`<tr><td>VAT (${num(b.vatPct)}%)</td><td>${money(b.vatAmt)}</td></tr>`:''}${num(b.urg)?`<tr><td>Urgent Fee</td><td>${money(b.urg)}</td></tr>`:''}
      <tr class="g"><td>Net Payable</td><td>${money(b.net)}</td></tr><tr><td>Paid</td><td>${money(paid)}</td></tr><tr class="d"><td>Due</td><td>${money(due)}</td></tr></table></div>
-   ${!half&&Print.roomStrip?Print.roomStrip((b.items||[]).length<=14):''}</div>`;
+   ${!half&&Print.roomStrip?Print.roomStrip((b.items||[]).length<=14,b):''}</div>`;
   const sig=`<div class="sig iv-sig"><div><b>Received By: ${esc(b.by||'')}</b></div><div><b>Authorized Signature</b></div></div>`;
   if(s.invPaper==='A4'&&num(s.invCopies)===2){const plain=padCfg('inv').mode==='plain';const h=plain?`<div style="transform:scale(.82);transform-origin:left top;width:122%;margin-bottom:-14px">${lhHtml()}</div>`:'';
     const half=c=>`<div class="pg-half"><div>${h}${one(c,true)}</div><div class="pg-end">${sig.replace('iv-sig','iv-sig" style="margin-top:14px')}${s.invNote?Print.foot(s.invNote):''}</div></div>`;
@@ -9468,7 +9468,18 @@ function invCore(id){const b=DB.get('bills',id);if(!b)return;const s=S();if(s.in
   Print.go(`${LH_MARK}<div class="pg-fill"><div class="pg-main">${one('')}</div><div class="pg-end">${sig}${s.invNote?Print.foot(s.invNote):''}</div></div>`,{page:s.invPaper==='A5'?'A5':'A4',title:b.no})}
 Print.invoice=withPaperLayout('inv',withPad('inv',invCore));
 
-Print.roomStrip=function(big){const L=String(S().roomInfo||'').split('\n').map(x=>x.trim()).filter(Boolean);if(!L.length)return '';
+/* v2.15.1 — only the rooms of the tests in this bill (department setting, else found from the test / department name) */
+function invRooms(L){return L.map(l=>{const i=l.lastIndexOf(':');const a=(i>0?l.slice(0,i):l).trim();return {line:l,a,k:a.toLowerCase()}})}
+function invRoomOf(it,R){const t=DB.get('tests',it.testId)||{};const d=DB.get('departments',it.deptId||t.deptId)||{};
+  const pick=v=>{v=String(v||'').trim().toLowerCase();if(!v)return undefined;if(v==='-')return null;return R.find(r=>r.k===v)||R.find(r=>r.k.replace(/\s*room$/,'')===v.replace(/\s*room$/,''))||undefined};
+  let r=pick(t.room);if(r!==undefined)return r;r=pick(d.room);if(r!==undefined)return r;
+  const txt=[t.name,it.name,d.name].join(' ').toLowerCase();const find=re=>R.find(x=>re.test(x.k));
+  const rules=[[/duplex|doppler/,/duplex|doppler/],[/echo/,/echo/],[/\be\.?c\.?g\b|\becg/,/e\.?c\.?g|ecg/],[/x-?ray|radiograph|\bcxr\b|\bopg\b/,/x-?ray/],[/ultra|\busg\b|sonogra/,/ultra|usg|sono/],[/\bct\b|ct scan/,/\bct\b/],[/\bmri\b/,/mri/],[/\beeg\b/,/eeg/],[/endoscop|colonoscop/,/endoscop|colonoscop/],[/dental|opg/,/dental/]];
+  for(const [tr,rr] of rules){if(tr.test(txt)){const x=find(rr);if(x)return x}}
+  if(typeof rtypeOf==='function'&&rtypeOf(t,d)==='param'){const x=find(/blood|sample|collection|patho|lab/);if(x)return x}
+  return find(/^other/)||null}
+Print.roomStrip=function(big,bill){let L=String(S().roomInfo||'').split('\n').map(x=>x.trim()).filter(Boolean);if(!L.length)return '';
+  if(bill&&S().roomAll!==true){const R=invRooms(L);const use=new Set();(typeof expandTests==='function'?expandTests(bill.items||[]):(bill.items||[])).concat(bill.items||[]).forEach(it=>{if(it&&it.pkgIds)return;const r=invRoomOf(it,R);if(r)use.add(r.line)});L=L.filter(l=>use.has(l));if(!L.length)return ''}
   return `<div class="rm2${big?' big':''}"><i>ROOM<br>NO.</i>${L.map(l=>{const i=l.lastIndexOf(':');const a=(i>0?l.slice(0,i):l).trim().replace(/\s*room$/i,''),b=i>0?l.slice(i+1).trim():'';return `<div><span>${esc(a)}</span>${b?`<b>${esc(b)}</b>`:''}</div>`}).join('')}</div>`};
 /* ---------- PRESCRIPTION (A5 / A4) ---------- */
 const RX_CSS=`.rxh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.rx-doc{flex:1;min-width:0}.rx-dn{font-size:21px;font-weight:800;color:#0b2545;white-space:nowrap;overflow:hidden;line-height:1.15}
@@ -10898,6 +10909,43 @@ CHANGELOG.unshift({v:'2.14.8',d:'2026-12-13',n:['TV on 2nd screen: when the TV i
     const ts=$('#tsrch',card),tr=ts&&ts.closest('.tsr');if(tr)tr.classList.add('bf3t');
   }catch(e){console.warn(e)}return r}}
 CHANGELOG.unshift({v:'2.15.0',d:'2026-12-13',n:['New Bill: patient fields in 3 equal columns with the edges in one line — Name · Age · Gender + Delivery / Phone · Address · Corporate / Refd. By · Media · P.O; Test / Investigation is as wide as 2 columns','Invoice: Department column removed — the test name column is wider','Invoice: Bill No and Patient ID printed bigger (also under the barcode) so the lab / ultra room can read them easily','Invoice: room boxes at the bottom are taller with a big room number']});
+/* ===================== v2.15.1 — P.Summary user filter · Excel on the title line · discount at due collection · invoice rooms of the bill only ===================== */
+/* --- P.Summary / Due List: User filter after Test; Total + Excel move up beside Export / Print --- */
+function psTools(el){const tb=$('#ps_tb',el);if(!tb)return;const card=tb.closest('.card'),ch=card&&card.querySelector('.ch'),tt=tb.querySelector(':scope>.ttool');if(!ch||!tt)return;
+  let box=ch.querySelector('.ps-tools');if(!box){box=document.createElement('span');box.className='ps-tools';const x=$('#ps_x',ch);x?ch.insertBefore(box,x):ch.appendChild(box)}
+  const kids=[...tt.children].filter(c=>!c.classList.contains('sp'));if(!kids.length)return;box.innerHTML='';kids.forEach(c=>box.appendChild(c));tt.style.display='none'}
+{const css=`<style id="psu_css">.psf .r1{grid-template-columns:2fr 1.3fr 1.1fr 1fr 1.3fr 1.1fr!important}.ps-tools{display:inline-flex;gap:8px;align-items:center;margin-right:8px}.ps-tools .tcount{color:var(--muted,#64748b);font-size:12.5px;font-weight:500}@media(max-width:760px){.psf .r1{grid-template-columns:1fr 1fr!important}}</style>`;
+  const _p=psumRender;psumRender=function(el,o){_p(el,o);try{const st=o.st;if(st.user===undefined)st.user='';if(!$('#psu_css'))document.head.insertAdjacentHTML('beforeend',css);
+    const users=[...new Set(DB.all('users').filter(u=>u.active!==false).map(u=>u.name).concat(DB.all('bills').map(b=>b.by)).filter(Boolean))].sort((a,b)=>String(a).localeCompare(b));
+    const t=$('#ps_t',el),tl=t&&t.closest('label,.f');if(tl&&!$('#ps_u',el)){tl.insertAdjacentHTML('afterend',fld('User',`<select id="ps_u"><option value="">All</option>${opts(users.map(u=>[u,u]),st.user)}</select>`));
+      $('#ps_u',el).onchange=e=>{st.user=e.target.value;['ps_q','ps_d','ps_m','ps_p','ps_t'].forEach((i,n)=>{const x=$('#'+i,el);if(x)st[['q','doc','med','po','test'][n]]=x.value});App.render()}}
+    psTools(el);const tb=$('#ps_tb',el);if(tb&&!tb._psObs){tb._psObs=new MutationObserver(()=>psTools(el));tb._psObs.observe(tb,{childList:true,subtree:true})}}catch(e){console.warn(e)}}}
+/* --- Due collection: discount; the due goes down by the discount --- */
+{const _cd=collectDue;collectDue=function(id,after){const r=_cd.apply(this,arguments);try{const m=Modal.top();const amt=m&&$('#cd_amt',m);const b0=DB.get('bills',id);if(!amt||!b0||$('#cd_disc',m))return r;
+    const due0=billDue(b0);const amtF=amt.closest('label,.f');amtF.insertAdjacentHTML('afterend',fld('Discount (Tk)','<input id="cd_disc" type="number" min="0" step="any" placeholder="0">')+`<div class="f" id="cd_after_w"><span>Due after this</span><input id="cd_after" readonly value="0.00" style="font-weight:700"></div>`);
+    const dsc=$('#cd_disc',m),aft=$('#cd_after',m);let touched=false;
+    const calc=()=>{const d=Math.max(0,r2(dsc.value)),a=Math.max(0,r2(amt.value));aft.value=money(Math.max(0,r2(due0-d-a)));aft.style.color=due0-d-a<-0.001?'#dc2626':''};
+    dsc.oninput=()=>{const d=Math.max(0,r2(dsc.value));if(!touched)amt.value=Math.max(0,r2(due0-d));calc()};amt.addEventListener('input',()=>{touched=true;calc()});calc();
+    const ok=$('#cd_ok',m);ok.addEventListener('click',async e=>{const d=Math.max(0,r2(dsc.value));if(!d)return;e.stopImmediatePropagation();e.preventDefault();
+      const b=DB.get('bills',id);const due=billDue(b),a=Math.max(0,r2(amt.value));if(d>due+0.001)return toast('Discount cannot be more than the due','err');if(r2(a+d)>due+0.001)return toast('Amount + discount is more than the due','err');
+      const gross=r2(num(b.sub)+num(b.urg)+num(b.vatAmt));const pct=gross?r2((num(b.disc)+d)/gross*100):0;let apBy='';
+      if(pct>num(S().maxDisc)+0.001&&!can('x_disc')){const ap=await approve('x_disc',`Discount at due collection ${b.no}: total ${pct}% — your limit ${num(S().maxDisc)}%`);if(!ap)return;apBy=ap.name}
+      const cur=DB.get('bills',id);const comm=S().discFromComm&&cur.refId?r2(Math.max(0,num(cur.comm)-d)):cur.comm;
+      DB.put('bills',{...cur,disc:r2(num(cur.disc)+d),net:r2(num(cur.net)-d),comm,dueDisc:(cur.dueDisc||[]).concat([{amt:d,date:$('#cd_date',m).value||today(),ts:Date.now(),by:Auth.user.name,ap:apBy}])});
+      log('Discount at due collection',`${cur.no} — Tk${money(d)}${apBy?' (approved by '+apBy+')':''}`);
+      if(a>0){dsc.value='';setTimeout(()=>ok.click(),0);return}  /* the normal "Receive Payment" saves the amount (discount already taken off the due) */
+      Modal.close(m);toast(`Tk ${money(d)} discount given — due is now Tk ${money(billDue(DB.get('bills',id)))}`);if($('#cd_pr',m)&&$('#cd_pr',m).checked)Print.invoice(id);if(after)after();App.soft()},true)}catch(e){console.warn(e)}return r}}
+/* --- Department: which room is printed on the invoice --- */
+{const _o=DeptForm.open.bind(DeptForm);DeptForm.open=function(id){const r=_o(id);try{const m=Modal.top();if(!m||!$('#df_n',m))return r;const d=id?DB.get('departments',id)||{}:{};
+    const L=String(S().roomInfo||'').split('\n').map(x=>x.trim()).filter(Boolean).map(l=>{const i=l.lastIndexOf(':');return (i>0?l.slice(0,i):l).trim()});
+    $('#df_s',m).closest('label,.f').insertAdjacentHTML('afterend',fld('Room on the invoice',`<select id="df_rm"><option value="">Automatic (from the name)</option>${opts(L.map(x=>[x,x]),d.room||'')}<option value="-"${d.room==='-'?' selected':''}>No room</option></select>`));
+    $('#df_ok',m).addEventListener('click',()=>{const v=$('#df_rm',m).value,n=$('#df_n',m).value.trim();if(!n)return;if(id){const c=DB.get('departments',id);if(c&&c.room!==v)DB.put('departments',{...c,room:v})}
+      else setTimeout(()=>{const c=DB.all('departments').filter(x=>x.name===n).sort((a,b)=>num(b._u)-num(a._u))[0];if(c&&c.room!==v)DB.put('departments',{...c,room:v})},0)},true)}catch(e){console.warn(e)}return r}}
+/* --- Settings: show all rooms on every invoice (option) --- */
+{const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{const ta=$('#st_room',el);if(!ta||$('#st_rall',el))return;
+    ta.closest('label,.f').insertAdjacentHTML('afterend',`<label class="chk"><input type="checkbox" id="st_rall"${S().roomAll===true?' checked':''}> Show all rooms on every invoice (off = only the rooms of the tests in the bill)</label>`);
+    const b=$('#st_save'),orig=b&&b.onclick;if(b)b.onclick=async()=>{const v=$('#st_rall',el).checked;await (orig&&orig());const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',roomAll:v})}}catch(e){console.warn(e)}}}
+CHANGELOG.unshift({v:'2.15.1',d:'2026-12-13',n:['P.Summary / Due List: new "User" filter after Test (who made the bill)','P.Summary / Due List: "Total" and ⬇ Excel moved up beside Export / Print — the table starts higher','Due Collection: Discount field — the discount is taken off the due (bill discount and net are updated; referrer commission goes down too when "Discount is deducted from referrer commission" is on; above the discount limit needs PIN approval). "Due after this" shows at once','Invoice: only the rooms of the tests in the bill are printed (Blood Collection for pathology, X-Ray for X-Ray, Ultrasonogram for USG, …). Setup → Departments → Edit → "Room on the invoice" to set it yourself; Settings → "Show all rooms on every invoice" brings back all']});
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>

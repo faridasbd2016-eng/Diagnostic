@@ -1,5 +1,5 @@
 {
-  "version": "2.15.0",
+  "version": "2.15.1",
   "date": "2026-12-13",
-  "notes": "New Bill 3-column layout; invoice bigger Bill No and room boxes, no Department"
+  "notes": "P.Summary user filter, due discount, invoice rooms of the bill"
 }
