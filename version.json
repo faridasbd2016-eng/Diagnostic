@@ -1,5 +1,5 @@
 {
-  "version": "2.17.0",
+  "version": "2.20.0",
   "date": "2026-12-13",
-  "notes": "Every box takes only the right kind of entry; wrong phone / e-mail stops the save"
+  "notes": "New realistic premium sign-in page"
 }

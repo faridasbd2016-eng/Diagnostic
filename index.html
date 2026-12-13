@@ -11110,6 +11110,296 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
     (ap.closest('label')||ap).insertAdjacentHTML('afterend',`<label class="chk"><input type="checkbox" id="st_phr"${S().phoneReq!==false?' checked':''}> New Bill: mobile number is required (11 digits, starts with 01)</label>`);
     const b=$('#st_save'),orig=b&&b.onclick;if(b)b.onclick=async()=>{const v=$('#st_phr',el).checked;await (orig&&orig());const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',phoneReq:v})}}catch(e){console.warn(e)}}}
 CHANGELOG.unshift({v:'2.17.0',d:'2026-12-13',n:['Whole software: each box takes only what belongs there - mobile / phone: numbers only, at most 11 digits (+880 is changed to 0); person names: letters only; age: Years up to 150, Months up to 11, Days up to 31; every number / money box: numbers only, no e, + or minus, and not above its maximum; NID / passport: letters and numbers; e-mail is checked','Every Save button: a wrong mobile number, phone or e-mail in the form is shown in red with the reason and the save is stopped','Mobile number check: while typing it shows how many digits are still needed; on Save a short or wrong number (not 11 digits, not starting with 01) is stopped with a clear message','Settings → New Bill: mobile number is required (on by default) - can be turned off for patients without a phone']});
+/* ===================== v2.18.0 / v2.19.0 — panel-select page: premium panel icons + a realistic street with the diagnostic complex ===================== */
+/* icon: [gradient from, gradient to, duotone svg (white strokes, soft white fills)] */
+const NP_IC={
+  md:['#fb923c','#c2410c','<path d="M7 21v-2.5a5 5 0 0 1 5-5 5 5 0 0 1 5 5V21" fill="rgba(255,255,255,.25)"/><path d="M12 13.5l-1.4 2.2L12 21l1.4-5.3z" fill="#fff" stroke="none"/><circle cx="12" cy="7.5" r="3.6" fill="rgba(255,255,255,.25)"/><path d="M8.4 3.6 9.6 2.2 12 3.4l2.4-1.2 1.2 1.4" /><path d="M10.2 13.8 12 15.6l1.8-1.8"/>'],
+  admin:['#60a5fa','#1d4ed8','<path d="M12 2.5 4.5 5.5v5.2c0 4.6 3.2 8.6 7.5 9.8 4.3-1.2 7.5-5.2 7.5-9.8V5.5z" fill="rgba(255,255,255,.22)"/><circle cx="12" cy="11" r="2.4"/><path d="M12 6.8v1.6M12 13.6v1.6M7.8 11h1.6M14.6 11h1.6M9.1 8.1l1.1 1.1M13.8 12.8l1.1 1.1M9.1 13.9l1.1-1.1M13.8 9.2l1.1-1.1"/>'],
+  reception:['#2dd4bf','#0f766e','<path d="M4 17.5a8 8 0 0 1 16 0z" fill="rgba(255,255,255,.25)"/><path d="M2.5 17.5h19M3.5 20.5h17"/><path d="M12 9.5V7.6M10.4 7.2h3.2"/><path d="M8 14.2a4.4 4.4 0 0 1 3-3.4" stroke-width="1.5"/>'],
+  delivery:['#818cf8','#4338ca','<path d="M6 2.8h8.2L18 6.6V12" /><path d="M6 2.8a1.5 1.5 0 0 0-1.5 1.5v15.4A1.5 1.5 0 0 0 6 21.2h6" fill="rgba(255,255,255,.22)"/><path d="M14 2.8v4h4"/><path d="M8.5 11.5h6M8.5 14.5h3.5M10 7.2v3M8.5 8.7h3"/><circle cx="17.5" cy="17.5" r="4" fill="rgba(255,255,255,.28)"/><path d="M15.7 17.6l1.3 1.3 2.4-2.6"/>'],
+  lab:['#4ade80','#15803d','<path d="M9.5 3.5h6l-1 1.5v3.2" /><path d="M11.5 5v4.2l-1.6 1.3 2.8 3.5 1.6-1.3" fill="rgba(255,255,255,.22)"/><circle cx="13.4" cy="7.6" r="1" fill="#fff" stroke="none"/><path d="M6 21h12M8 21v-2.2h8V21M14 14.6c2.6.6 3.8 2.4 3.4 4.2"/><path d="M7.5 11.2a5.6 5.6 0 0 0 1.3 7.6"/>'],
+  xray:['#38bdf8','#0369a1','<rect x="3.5" y="3" width="17" height="18" rx="2.5" fill="rgba(255,255,255,.18)"/><path d="M12 5.5v13"/><path d="M8 8.2c1.8.9 2.8.9 4 .3 1.2.6 2.2.6 4-.3M7.3 11.3c2 1 3.3 1 4.7.3 1.4.7 2.7.7 4.7-.3M7.6 14.4c1.9.9 3.1.9 4.4.3 1.3.6 2.5.6 4.4-.3"/><circle cx="12" cy="4.6" r=".2"/>'],
+  doctor:['#fb7185','#be123c','<path d="M6.5 3v4.6a4.5 4.5 0 0 0 9 0V3"/><path d="M5 3h3M14 3h3"/><path d="M11 12.1v2.4a4.5 4.5 0 0 0 9 0v-1.8"/><circle cx="20" cy="10.6" r="2.1" fill="rgba(255,255,255,.3)"/><circle cx="6.5" cy="3" r=".2"/>'],
+  pharmacy:['#c084fc','#7e22ce','<rect x="2.8" y="9.2" width="11" height="5.6" rx="2.8" transform="rotate(-45 8.3 12)" fill="rgba(255,255,255,.22)"/><path d="M6.3 10 10.3 14"/><circle cx="16.8" cy="16.6" r="4.3" fill="rgba(255,255,255,.22)"/><path d="M13.8 19.6l6-6"/>']};
+const NP_CSS=`<style id="np_css">#login.np{background:#eaf3f2!important;animation:none!important;overflow:auto;place-items:initial}
+#login.np .np-w{min-height:100vh;display:flex;flex-direction:column;font-family:Inter,'Segoe UI',system-ui,sans-serif;color:#0f172a;background:linear-gradient(180deg,#eef7f5 0%,#e7f2f0 60%,#dbece8 100%)}
+#login.np .bn{font-family:'Hind Siliguri','SolaimanLipi','Nirmala UI','Noto Sans Bengali',sans-serif}
+#login.np .np-c{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;width:100%;max-width:1480px;margin:0 auto;padding:26px 48px 6px;box-sizing:border-box}
+.np-hd{display:flex;align-items:center;justify-content:space-between;gap:16px}.np-hd .l{display:flex;align-items:center;gap:14px;min-width:0}
+.np-lg{width:64px;height:64px;border-radius:16px;background:#fff;border:1.5px solid #ccebe6;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;font-weight:900;color:#0f766e;font-size:22px;box-shadow:0 6px 16px rgba(15,118,110,.12)}.np-lg img{width:100%;height:100%;object-fit:contain}
+.np-nm{font-size:30px;font-weight:900;color:#0b2545;line-height:1.1;text-transform:uppercase;letter-spacing:.2px}.np-tg{font-size:14px;color:#475569;margin-top:4px}
+.np-br{text-align:right;flex:none}.np-br b{font-weight:900;font-size:20px;color:#0b2545}.np-br b span{color:#0f766e}.np-on{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:13px;font-weight:600;color:#0f766e;margin-top:4px}
+.np-on i{width:9px;height:9px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.18);animation:npblink 1.4s ease-in-out infinite}
+@keyframes npblink{0%,100%{opacity:1}50%{opacity:.35}}@keyframes npekg{from{stroke-dashoffset:1600}to{stroke-dashoffset:0}}.np-ekg{stroke-dasharray:500 1100;animation:npekg 3.4s linear infinite}
+.np-h2{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.np-h2 h2{margin:0;font-size:22px;font-weight:800;color:#0b2545}.np-h2 span{font-size:15px;color:#475569}
+.np-msg{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:12px;padding:8px 14px;font-weight:600;font-size:13.5px}
+.np-tiles{display:grid;gap:14px}
+.np-t{position:relative;display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px 6px 15px;border:1px solid #d6e9e5;border-radius:20px;background:linear-gradient(180deg,#ffffff 0%,#f7fbfa 100%);cursor:pointer;font-family:inherit;min-width:0;overflow:hidden;
+  box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(11,37,69,.06);transition:transform .18s,box-shadow .18s,border-color .18s;animation:nprise .45s ease both}
+.np-t::after{content:'';position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-18deg);transition:left .55s}
+.np-t:hover,.np-t:focus-visible{transform:translateY(-5px);box-shadow:0 18px 32px rgba(11,37,69,.15);border-color:var(--c);outline:none}.np-t:hover::after{left:120%}
+.np-t .ci{position:relative;width:78px;height:78px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 32% 26%,var(--a) 0%,var(--b) 78%);
+  box-shadow:0 10px 22px -6px var(--b),inset 0 2px 3px rgba(255,255,255,.45),inset 0 -4px 8px rgba(0,0,0,.16)}
+.np-t .ci::before{content:'';position:absolute;inset:5px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35)}
+.np-t .ci::after{content:'';position:absolute;left:16%;top:9%;width:52%;height:30%;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0))}
+.np-t .ci svg{position:relative;width:40px;height:40px;stroke:#fff;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px rgba(0,0,0,.2))}
+.np-t .tl{font-size:14px;font-weight:700;color:#0b2545;line-height:1.2;text-align:center}.np-t .bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--a),var(--b));opacity:.0;transition:opacity .18s}.np-t:hover .bar{opacity:1}
+@keyframes nprise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.np-ft{text-align:center;font-size:13px;color:#475569;padding:2px 12px 0}.np-ft b{color:#0f172a}.np-ft a{color:#0f766e;font-weight:600;cursor:pointer}
+.np-st{position:relative;flex:none;height:clamp(250px,calc(100vh - 385px),440px);overflow:hidden;pointer-events:none;margin-top:6px}.np-st>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.npW{animation:npwalk linear infinite}.npB{animation:npbob .55s ease-in-out infinite}
+.npL,.npA{transform-box:fill-box;transform-origin:50% 4%;animation:npswing .55s ease-in-out infinite alternate}.npL2,.npA2{animation-direction:alternate-reverse}.npA{animation-name:npswing2}
+@keyframes npwalk{0%{transform:translateX(-560px);opacity:0}3%{opacity:1}94%{opacity:1}100%{transform:translateX(1205px);opacity:0}}
+@keyframes npswing{from{transform:rotate(-17deg)}to{transform:rotate(17deg)}}@keyframes npswing2{from{transform:rotate(14deg)}to{transform:rotate(-14deg)}}
+@keyframes npbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.6px)}}
+.npR{animation:npright linear infinite}.npLft{animation:npleft linear infinite}
+@keyframes npright{0%{transform:translateX(-700px)}100%{transform:translateX(1850px)}}@keyframes npleft{0%{transform:translateX(1850px)}100%{transform:translateX(-760px)}}
+.npWh{transform-box:fill-box;transform-origin:50% 50%;animation:npspin .7s linear infinite}.npWhS{animation-duration:1.6s}.npWhB{animation-direction:reverse}
+.npPd{transform-box:fill-box;transform-origin:50% 50%;animation:npspin 1.4s linear infinite}
+.npSr{animation:npsr .5s steps(1) infinite}.npSb{animation:npsb .5s steps(1) infinite}@keyframes npsr{0%{opacity:1}50%{opacity:.15}}@keyframes npsb{0%{opacity:.15}50%{opacity:1}}
+.npCl{animation:npcloud 70s linear infinite}@keyframes npcloud{from{transform:translateX(-700px)}to{transform:translateX(1900px)}}
+.npDoorL{animation:npdl 6s ease-in-out infinite}.npDoorR{animation:npdr 6s ease-in-out infinite}@keyframes npdl{0%,30%,85%,100%{transform:translateX(0)}42%,72%{transform:translateX(-20px)}}@keyframes npdr{0%,30%,85%,100%{transform:translateX(0)}42%,72%{transform:translateX(20px)}}
+.npGlow{animation:npglow2 2s ease-in-out infinite}@keyframes npglow2{0%,100%{opacity:.55}50%{opacity:1}}
+.npTvA{animation:fa2 5s steps(1) infinite}.npTvB{animation:fb2 5s steps(1) infinite}@keyframes fa2{0%{opacity:1}50%{opacity:0}}@keyframes fb2{0%{opacity:0}50%{opacity:1}}
+.npSync{transform-box:fill-box;transform-origin:50% 50%;animation:npspin 3s linear infinite}@keyframes npspin{to{transform:rotate(360deg)}}
+.npBub{animation:npbub 2.4s ease-in infinite}@keyframes npbub{0%{transform:translateY(0);opacity:0}25%{opacity:1}100%{transform:translateY(-14px);opacity:0}}
+.npEcg{stroke-dasharray:90;animation:npecg 1.8s linear infinite}@keyframes npecg{from{stroke-dashoffset:90}to{stroke-dashoffset:-90}}
+@media(max-width:1150px){.np-tiles{grid-template-columns:repeat(4,minmax(0,1fr))!important}.np-nm{font-size:24px}#login.np .np-c{padding:20px 22px 6px}}
+@media(max-width:620px){.np-on{justify-content:flex-start}.np-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}.np-hd{flex-wrap:wrap}.np-br{text-align:left}.np-st{height:220px}}
+@media(max-height:860px){#login.np .np-c{gap:10px;padding-top:14px}.np-lg{width:52px;height:52px}.np-nm{font-size:25px}.np-hd svg{height:36px}.np-t{padding:13px 6px 11px;gap:8px}.np-t .ci{width:62px;height:62px}.np-t .ci svg{width:32px;height:32px}}
+@media(prefers-reduced-motion:reduce){#login.np *{animation:none!important}}</style>`;
+/* one person: feet at 0,0, about 100 units tall. k: m man, f woman (salwar kameez + orna), o old man with stick, c child */
+function npP(o){const sk=o.skin||'#d9a27a',hr=o.hair||'#1f2937',sh=o.shirt,pt=o.pants||'#1e293b',so=o.shoe||'#111827',k=o.k||'m';const c=k==='c';const S=c?0.62:1;
+  const leg=(x,cl)=>`<g class="npL ${cl}"><path d="M${x} -50 L${x} -6" stroke="${pt}" stroke-width="9" stroke-linecap="round"/><path d="M${x-4} -2.5h10" stroke="${so}" stroke-width="5" stroke-linecap="round"/></g>`;
+  const arm=(x,cl,extra='')=>`<g class="npA ${cl}"><path d="M${x} -84 L${x} -56" stroke="${sh}" stroke-width="7.5" stroke-linecap="round"/><circle cx="${x}" cy="-53" r="3.6" fill="${sk}"/>${extra}</g>`;
+  let body;
+  if(k==='f')body=`${leg(-4,'')}${leg(4,'npL2')}<path d="M-12 -86 Q0 -92 12 -86 L16 -34 L-16 -34 Z" fill="${sh}"/><path d="M-13 -84 L14 -60" stroke="${o.orna||'#fde68a'}" stroke-width="6" stroke-linecap="round"/>${arm(-13,'npA2')}${arm(13,'')}<rect x="-3" y="-93" width="6" height="7" fill="${sk}"/><circle cx="0" cy="-101" r="9.5" fill="${sk}"/><path d="M-10 -102a10 10 0 0 1 20 0c0-3-3-10-10-10s-10 7-10 10z" fill="${hr}"/><circle cx="7" cy="-108" r="4.2" fill="${hr}"/>`;
+  else body=`${leg(-5,'')}${leg(5,'npL2')}<path d="M-13 -86 Q0 -92 13 -86 L13 -48 L-13 -48 Z" fill="${sh}"/><path d="M-4 -88 L0 -82 L4 -88" stroke="rgba(255,255,255,.55)" stroke-width="2" fill="none"/>${arm(-14,'npA2')}${arm(14,'',k==='o'?'<path d="M14 -53 L20 -1" stroke="#78350f" stroke-width="3" stroke-linecap="round"/>':'')}<rect x="-3" y="-93" width="6" height="7" fill="${sk}"/><circle cx="0" cy="-101" r="9.5" fill="${sk}"/><path d="M-10 -103a10 10 0 0 1 20 0c-3-4-17-4-20 0z" fill="${hr}"/>${k==='o'?'<path d="M-7 -96q7 6 14 0" stroke="#e5e7eb" stroke-width="3" fill="none"/>':''}`;
+  return `<g transform="scale(${S})"><g class="npB">${body}</g></g>`}
+function npStreet(){
+  const walk=(x,dur,delay,p)=>`<g class="npW" style="animation-duration:${dur}s;animation-delay:${delay}s"><g transform="translate(${x} 316) scale(.86)">${p}</g></g>`;
+  const fam=`<g>${npP({k:'m',shirt:'#16a34a',pants:'#334155',skin:'#c08b63'})}<g transform="translate(22 0)">${npP({k:'c',shirt:'#f59e0b',pants:'#1e3a8a',skin:'#e0b08a',hair:'#3f1d0b'})}</g><path d="M14 -53 L22 -40" stroke="#c08b63" stroke-width="3.5" stroke-linecap="round"/></g>`;
+  const wheel=(cx,cy,r,cls='')=>`<g><circle cx="${cx}" cy="${cy}" r="${r}" fill="#111827"/><circle cx="${cx}" cy="${cy}" r="${r*.55}" fill="#9ca3af"/><g class="npWh ${cls}"><path d="M${cx-r*.5} ${cy}h${r}M${cx} ${cy-r*.5}v${r}" stroke="#4b5563" stroke-width="2"/></g><circle cx="${cx}" cy="${cy}" r="${r*.18}" fill="#374151"/></g>`;
+  const amb=`<g><rect x="0" y="-62" width="112" height="50" rx="6" fill="#fff" stroke="#cbd5e1"/><path d="M112 -46h26l22 20v14h-48z" fill="#fff" stroke="#cbd5e1"/><path d="M117 -42h19l16 15h-35z" fill="#9fd7f5"/><rect x="0" y="-30" width="160" height="6" fill="#dc2626"/><rect x="0" y="-22" width="160" height="3" fill="#1d4ed8"/>
+    <path d="M44 -54v24M32 -42h24" stroke="#dc2626" stroke-width="7"/><text x="80" y="-36" font-family="Inter,Arial,sans-serif" font-size="9" font-weight="900" fill="#dc2626" letter-spacing=".5">AMBULANCE</text><rect x="70" y="-58" width="34" height="12" rx="2" fill="#dbeafe"/>
+    <rect x="40" y="-71" width="40" height="9" rx="3" fill="#334155"/><rect class="npSr" x="42" y="-70" width="17" height="7" rx="2" fill="#ef4444"/><rect class="npSb" x="61" y="-70" width="17" height="7" rx="2" fill="#3b82f6"/>
+    <circle class="npSr" cx="50" cy="-66" r="9" fill="#ef4444" opacity=".3"/><circle class="npSb" cx="70" cy="-66" r="9" fill="#3b82f6" opacity=".3"/><rect x="154" y="-24" width="7" height="5" rx="1" fill="#fde047"/>${wheel(30,-6,12)}${wheel(128,-6,12)}</g>`;
+  const car=`<g><path d="M6 -26c4-4 10-6 18-7l16-14h44l20 14h14c6 0 10 4 10 9v12H4v-8z" fill="#0f766e"/><path d="M44 -44h18v12H32zM66 -44h17l15 12H66z" fill="#c7f0ea"/><rect x="124" y="-24" width="6" height="4" rx="1" fill="#fde047"/><path d="M4 -16h126" stroke="#0b5b55" stroke-width="2"/>${wheel(30,-6,11)}${wheel(104,-6,11)}</g>`;
+  const cng=`<g><path d="M8 -20 Q8 -62 52 -62 Q86 -62 88 -20z" fill="#15803d"/><path d="M16 -24 Q18 -54 50 -55 Q76 -54 80 -24z" fill="#bbf7d0" opacity=".55"/><rect x="0" y="-26" width="92" height="12" rx="4" fill="#166534"/><path d="M4 -40h10v14H4z" fill="#15803d"/><circle cx="62" cy="-34" r="5" fill="#d9a27a"/><path d="M57 -29h10v8H57z" fill="#1e3a8a"/>${wheel(14,-6,9,'npWhB')}${wheel(76,-6,9,'npWhB')}</g>`;
+  const rick=`<g><path d="M40 -70 Q40 -94 64 -94 Q88 -94 88 -70 L84 -44 H44z" fill="#e11d48"/><path d="M46 -72 Q48 -88 64 -88 Q80 -88 82 -72" fill="none" stroke="#fbbf24" stroke-width="3"/><path d="M50 -82h28M48 -76h32" stroke="#22c55e" stroke-width="2"/>
+    <rect x="44" y="-46" width="40" height="8" rx="3" fill="#1d4ed8"/><path d="M48 -38 L40 -18 M80 -38 L86 -18" stroke="#334155" stroke-width="3"/><path d="M44 -42 L8 -36" stroke="#334155" stroke-width="3"/><path d="M8 -36 L4 -14" stroke="#334155" stroke-width="3"/>
+    <g transform="translate(14 -36)"><path d="M0 -26 L4 0" stroke="#f8fafc" stroke-width="8" stroke-linecap="round"/><circle cx="-2" cy="-34" r="6" fill="#8d5a3b"/><path d="M-7 -37h10" stroke="#f8fafc" stroke-width="3"/><path d="M2 -20 L-8 -24" stroke="#8d5a3b" stroke-width="3" stroke-linecap="round"/></g>
+    <g class="npPd" ><path d="M16 -14 l8 -6 M16 -14 l-8 6" stroke="#6b7280" stroke-width="2.5"/></g>${wheel(4,-10,10,'npWhS npWhB')}${wheel(46,-14,14,'npWhS npWhB')}${wheel(84,-14,14,'npWhS npWhB')}</g>`;
+  const tree=(x,s=1)=>`<g transform="translate(${x} 300) scale(${s})"><rect x="-4" y="-46" width="8" height="46" rx="3" fill="#7c5a3a"/><circle cx="0" cy="-66" r="24" fill="#3f9f6b"/><circle cx="-16" cy="-54" r="16" fill="#4bb37a"/><circle cx="16" cy="-56" r="17" fill="#349061"/><circle cx="-4" cy="-82" r="14" fill="#56c08a"/></g>`;
+  const lamp=x=>`<g transform="translate(${x} 300)"><rect x="-2.5" y="-110" width="5" height="110" fill="#64748b"/><path d="M0 -108 Q0 -118 14 -118h6" stroke="#64748b" stroke-width="4" fill="none"/><rect x="16" y="-121" width="14" height="6" rx="2" fill="#334155"/><path d="M18 -115h10l4 10H14z" fill="#fef9c3" opacity=".8"/></g>`;
+  const bn="font-family=\"'Hind Siliguri','SolaimanLipi','Nirmala UI','Noto Sans Bengali',sans-serif\"";
+  return `<div class="np-st" aria-hidden="true"><svg viewBox="0 0 1600 420" preserveAspectRatio="xMaxYMax meet" style="overflow:visible">
+  <defs><linearGradient id="npSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e7f2f0" stop-opacity="0"/><stop offset="1" stop-color="#d6ebe6"/></linearGradient>
+   <linearGradient id="npGl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9f2ff"/><stop offset=".55" stop-color="#a9dcf3"/><stop offset="1" stop-color="#8cc9e6"/></linearGradient>
+   <linearGradient id="npWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eef4f3"/></linearGradient>
+   <linearGradient id="npRoad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f4b5c"/><stop offset="1" stop-color="#2b3441"/></linearGradient></defs>
+  <rect x="-1800" width="3400" height="300" fill="url(#npSky)"/>
+  <g class="npCl" opacity=".9"><g fill="#fff"><ellipse cx="200" cy="60" rx="46" ry="14"/><ellipse cx="226" cy="50" rx="26" ry="14"/><ellipse cx="900" cy="34" rx="38" ry="11"/><ellipse cx="920" cy="27" rx="20" ry="10"/></g></g>
+  <!-- far city -->
+  <g fill="#cfe4df"><rect x="-420" y="170" width="60" height="130"/><rect x="-350" y="200" width="90" height="100"/><rect x="-250" y="160" width="52" height="140"/><rect x="-188" y="196" width="76" height="104"/><rect x="-100" y="182" width="88" height="118"/><rect x="0" y="180" width="70" height="120"/><rect x="80" y="150" width="54" height="150"/><rect x="146" y="196" width="80" height="104"/><rect x="240" y="166" width="46" height="134"/><rect x="300" y="206" width="90" height="94"/><rect x="404" y="176" width="60" height="124"/><rect x="476" y="214" width="70" height="86"/><rect x="560" y="188" width="52" height="112"/><rect x="626" y="210" width="84" height="90"/><rect x="722" y="178" width="58" height="122"/></g>
+  <g fill="#e3f0ed">${Array.from({length:22},(_,i)=>`<rect x="${12+i*34}" y="${200+(i%3)*22}" width="8" height="10"/>`).join('')}</g>
+  ${tree(-300,1.05)}${lamp(-140)}${tree(70,1)}${tree(330,1.1)}${lamp(470)}${tree(610,.95)}${lamp(760)}
+  <!-- billboard: works without internet -->
+  <g transform="translate(800 52)"><rect x="40" y="128" width="8" height="120" fill="#64748b"/><rect x="150" y="128" width="8" height="120" fill="#64748b"/>
+   <rect x="0" y="0" width="200" height="132" rx="10" fill="#0d6b63" stroke="#0b5b55" stroke-width="3"/><rect x="6" y="6" width="188" height="120" rx="7" fill="none" stroke="rgba(255,255,255,.25)"/>
+   <g transform="translate(16 18)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><rect x="0" y="0" width="38" height="26" rx="3"/><path d="M13 34h12M19 26v8"/><path d="M11 14a11 11 0 0 1 16 0M14 17.5a6.5 6.5 0 0 1 10 0"/><path d="M8 22 30 4" stroke="#f87171" stroke-width="2.6"/></g>
+   <g transform="translate(166 34)"><g class="npSync" fill="none" stroke="#7dd3fc" stroke-width="3" stroke-linecap="round"><path d="M13 0a13 13 0 0 1-22 9M-13 0a13 13 0 0 1 22-9"/><path d="M-13 13v-6h6M13 -13v6h-6"/></g></g>
+   <text x="100" y="78" text-anchor="middle" ${bn} font-size="20" font-weight="700" fill="#fff">ইন্টারনেট ছাড়াও চলে</text>
+   <text x="100" y="100" text-anchor="middle" ${bn} font-size="11.5" fill="#ccfbf1">লোকাল সার্ভার • ক্লাউড সিঙ্ক</text><text x="100" y="116" text-anchor="middle" ${bn} font-size="11.5" fill="#ccfbf1">নেট ফিরলে সব নিজেই মিলে যায়</text></g>
+  <!-- the diagnostic complex -->
+  <g transform="translate(1030 0)">
+   <rect x="0" y="58" width="370" height="242" fill="url(#npWall)" stroke="#cbd5d1" stroke-width="2"/><rect x="-6" y="48" width="382" height="14" rx="3" fill="#0f766e"/>
+   <rect x="96" y="6" width="178" height="40" rx="7" fill="#0b2545"/><rect x="104" y="12" width="28" height="28" rx="5" fill="#fff"/><path d="M118 16v20M108 26h20" stroke="#dc2626" stroke-width="6"/><text x="200" y="32" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="15" font-weight="900" fill="#fff" letter-spacing="1">DIAGNOSTIC</text><path d="M120 46v4M250 46v4" stroke="#64748b" stroke-width="3"/>
+   <!-- floor 2: lab + doctor windows -->
+   <g transform="translate(18 70)"><rect width="156" height="62" rx="4" fill="url(#npGl)" stroke="#94a3b8" stroke-width="2"/><rect x="0" y="42" width="156" height="5" fill="#94a3b8"/>
+    <rect x="10" y="30" width="60" height="4" fill="#64748b"/><path d="M30 30v-14l8-8" stroke="#334155" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="24" y="27" width="16" height="4" fill="#334155"/>
+    ${[0,1,2,3].map(i=>`<rect x="${84+i*9}" y="${14}" width="6" height="20" rx="3" fill="#fff" stroke="#64748b"/><rect x="${85+i*9}" y="${22-i*2}" width="4" height="${12+i*2}" rx="2" fill="${['#ef4444','#f59e0b','#3b82f6','#a855f7'][i]}"/><circle class="npBub" style="animation-delay:${i*.5}s" cx="${87+i*9}" cy="30" r="1.3" fill="#fff"/>`).join('')}
+    <circle cx="134" cy="22" r="12" fill="#e2e8f0" stroke="#64748b" stroke-width="1.5"/><g class="npSync" style="animation-duration:.9s"><path d="M134 13v18M125 22h18" stroke="#0f766e" stroke-width="3"/></g></g>
+   <rect x="18" y="133" width="156" height="27" rx="3" fill="#0b2545"/><text x="96" y="144" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="9" font-weight="800" fill="#fff" letter-spacing=".4">DIAGNOSTIC LAB</text><text x="96" y="156" text-anchor="middle" ${bn} font-size="9.5" font-weight="600" fill="#5eead4">নমুনা • রিপোর্ট • হিসাব</text>
+   <g transform="translate(196 70)"><rect width="156" height="62" rx="4" fill="url(#npGl)" stroke="#94a3b8" stroke-width="2"/>
+    <rect x="8" y="8" width="52" height="30" rx="3" fill="#0b2545"/><path class="npEcg" d="M12 26h10l4-9 5 15 4-10 3 4h16" fill="none" stroke="#22c55e" stroke-width="2"/>
+    <rect x="72" y="40" width="70" height="6" fill="#92400e"/><circle cx="122" cy="18" r="7" fill="#e0b08a"/><path d="M112 40v-12a10 10 0 0 1 20 0v12z" fill="#fff" stroke="#cbd5e1"/><path d="M118 28c-3 5 0 9 3 9s5-3 5-6" stroke="#e11d48" stroke-width="1.8" fill="none"/>
+    <circle cx="84" cy="22" r="6.5" fill="#c08b63"/><path d="M76 40v-10a8 8 0 0 1 16 0v10z" fill="#be185d"/></g>
+   <rect x="196" y="133" width="156" height="27" rx="3" fill="#0b2545"/><text x="274" y="144" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="9" font-weight="800" fill="#fff" letter-spacing=".4">PRESCRIPTION &amp; CHAMBER</text><text x="274" y="156" text-anchor="middle" ${bn} font-size="9.5" font-weight="600" fill="#fda4af">রোগীর ইতিহাস • নিজস্ব প্যাড</text>
+   <!-- floor 1: serial TV -->
+   <g transform="translate(18 166)"><rect x="0" y="0" width="156" height="46" rx="4" fill="#0f766e"/><text x="78" y="19" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="800" fill="#fff" letter-spacing=".4">DOCTOR SERIAL &amp; TV CALL</text><text x="78" y="35" text-anchor="middle" ${bn} font-size="10.5" font-weight="600" fill="#ccfbf1">সিরিয়াল • ভয়েস কল • অনলাইন বুকিং</text></g><g transform="translate(18 164)" style="display:none">${[0,1,2,3].map(i=>`<rect x="${i*40}" y="0" width="32" height="40" rx="3" fill="url(#npGl)" stroke="#94a3b8" stroke-width="1.5"/><path d="M${i*40} 8h32M${i*40} 14h32M${i*40} 20h32" stroke="#e2e8f0" stroke-width="1.5"/>`).join('')}</g>
+   <g transform="translate(196 166)"><rect width="156" height="46" rx="6" fill="#0b2545" stroke="#334155" stroke-width="3"/><text x="10" y="17" font-family="Inter,Arial,sans-serif" font-size="9" font-weight="800" fill="#5eead4" letter-spacing=".6">NOW SERVING</text><circle class="npGlow" cx="146" cy="12" r="3.5" fill="#ef4444"/>
+    <g font-family="Inter,Arial,sans-serif" font-weight="900"><g class="npTvA"><text x="10" y="40" font-size="22" fill="#fbbf24">13</text><text x="48" y="38" font-size="12" fill="#e2e8f0">→ ROOM 3</text></g><g class="npTvB"><text x="10" y="40" font-size="22" fill="#fbbf24">14</text><text x="48" y="38" font-size="12" fill="#e2e8f0">→ ROOM 1</text></g></g>
+    </g>
+   <!-- ground: entrance -->
+   <rect x="116" y="226" width="128" height="10" rx="3" fill="#0f766e"/><rect x="170" y="216" width="20" height="16" rx="3" fill="#fff" stroke="#0f766e"/><path d="M180 219v10M175 224h10" stroke="#dc2626" stroke-width="3"/>
+   <rect x="134" y="236" width="92" height="64" fill="#1e3a4c"/><g class="npDoorL"><rect x="136" y="238" width="44" height="62" fill="url(#npGl)" opacity=".9"/></g><g class="npDoorR"><rect x="180" y="238" width="44" height="62" fill="url(#npGl)" opacity=".9"/></g><path d="M180 238v62" stroke="#94a3b8"/>
+   <g>${[0,1].map(i=>`<rect x="${20+i*52}" y="244" width="40" height="44" rx="3" fill="url(#npGl)" stroke="#94a3b8" stroke-width="1.5"/>`).join('')}${[0,1].map(i=>`<rect x="${258+i*52}" y="244" width="40" height="44" rx="3" fill="url(#npGl)" stroke="#94a3b8" stroke-width="1.5"/>`).join('')}</g>
+  </g>
+  <!-- pharmacy shop -->
+  <g transform="translate(1408 150)"><rect x="0" y="40" width="186" height="110" fill="url(#npWall)" stroke="#cbd5d1" stroke-width="2"/><path d="M-6 40h198l-10 -18H4z" fill="#7e22ce"/><path d="M-6 40h198" stroke="#6b21a8" stroke-width="3"/>
+   ${[0,1,2,3,4,5].map(i=>`<path d="M${-6+i*33} 40l${16} 0 -6 -18h-10z" fill="${i%2?'#a855f7':'#f5f3ff'}" opacity=".95"/>`).join('')}
+   <g transform="translate(14 -24)"><rect x="0" y="0" width="158" height="38" rx="6" fill="#fff" stroke="#7e22ce" stroke-width="2"/><g class="npGlow"><rect x="8" y="6" width="26" height="26" rx="4" fill="#16a34a"/><path d="M21 10v18M12 19h18" stroke="#fff" stroke-width="5"/></g><text x="98" y="24" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="15" font-weight="900" fill="#6b21a8" letter-spacing="1">PHARMACY</text></g>
+   <rect x="12" y="52" width="110" height="74" rx="3" fill="url(#npGl)" stroke="#94a3b8" stroke-width="2"/>${[0,1,2].map(r=>[0,1,2,3,4,5].map(c=>`<rect x="${18+c*17}" y="${58+r*22}" width="12" height="14" rx="1.5" fill="${['#f87171','#60a5fa','#facc15','#34d399','#c084fc','#fb923c'][(c+r)%6]}"/>`).join('')+`<rect x="14" y="${73+r*22}" width="106" height="2.5" fill="#94a3b8"/>`).join('')}
+   <rect x="132" y="66" width="42" height="84" fill="#3b2a52"/><rect x="134" y="68" width="38" height="82" fill="url(#npGl)" opacity=".85"/>
+   <rect x="6" y="128" width="122" height="22" fill="#2e1065"/><text x="67" y="137" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="7.5" font-weight="800" fill="#fff" letter-spacing=".3">PHARMACY &amp; ACCOUNTS</text><text x="67" y="147" text-anchor="middle" ${bn} font-size="8.5" font-weight="600" fill="#e9d5ff">বিক্রি • স্টক • ক্যাশ ও ব্যাংক</text></g>
+  <!-- sidewalk, road -->
+  <rect x="-1800" y="300" width="3400" height="24" fill="#d9e4e1"/>${Array.from({length:85},(_,i)=>`<path d="M${i*40-1800} 300v24" stroke="#c6d4d0" stroke-width="1.5"/>`).join('')}<rect x="-1800" y="322" width="3400" height="7" fill="#9aa9a6"/>
+  <rect x="-1800" y="329" width="3400" height="91" fill="url(#npRoad)"/><path d="M-1800 374H1600" stroke="#f8fafc" stroke-width="3" stroke-dasharray="34 26"/><path d="M-1800 333H1600" stroke="rgba(255,255,255,.08)" stroke-width="2"/>
+  <!-- far lane (to the left) -->
+  <g class="npLft" style="animation-duration:34s"><g transform="translate(0 368)">${rick}</g></g>
+  <g class="npLft" style="animation-duration:15s;animation-delay:-8s"><g transform="translate(0 366)">${cng}</g></g>
+  <!-- people walking to the diagnostic -->
+  ${walk(0,24,0,npP({k:'m',shirt:'#0ea5e9',pants:'#1e293b',skin:'#e0b08a'}))}
+  ${walk(0,28,-10,npP({k:'f',shirt:'#db2777',pants:'#fbcfe8',orna:'#fde68a',skin:'#d9a27a',hair:'#111827',shoe:'#7c2d12'}))}
+  ${walk(0,34,-17,npP({k:'o',shirt:'#f8fafc',pants:'#475569',skin:'#c08b63',hair:'#e5e7eb'}))}
+  ${walk(0,26,-5,fam)}
+  ${walk(0,30,-22,npP({k:'f',shirt:'#0f766e',pants:'#99f6e4',orna:'#f472b6',skin:'#f1c7a3',hair:'#1f2937',shoe:'#111827'}))}
+  <!-- near lane (to the right) -->
+  <g class="npR" style="animation-duration:11s;animation-delay:-2s"><g transform="translate(0 414)">${amb}</g></g>
+  <g class="npR" style="animation-duration:14s;animation-delay:-9s"><g transform="translate(0 414)">${car}</g></g>
+  </svg></div>`}
+function npRender(){const L=$('#login');if(!L)return;const s=S();
+  const keys=$$('[data-pn]',L).filter(t=>t.style.display!=='none'&&!t.hidden).map(t=>t.dataset.pn);if(!keys.length)return;
+  const sub=($('.sub',L)||{}).textContent||'';const msg=sub&&!/^Select your panel to sign in$/i.test(sub.trim())?sub:'';const hasCloud=!!$('#lcloud',L);
+  const old=$('#np_css');if(old)old.remove();document.head.insertAdjacentHTML('beforeend',NP_CSS);
+  const tiles=keys.map((k,i)=>{const p=PANELS.find(x=>x.k===k);if(!p)return '';const ic=NP_IC[k];
+    const circ=ic?`<span class="ci"><svg viewBox="0 0 24 24" aria-hidden="true">${ic[2]}</svg></span>`:panelIcon(p,78);
+    return `<button type="button" class="np-t" data-npk="${esc(k)}" style="--a:${ic?ic[0]:p.c1};--b:${ic?ic[1]:p.c2};--c:${ic?ic[1]:p.c2};animation-delay:${i*60}ms">${circ}<span class="tl">${esc(p.t)}</span><span class="bar"></span></button>`}).join('');
+  let lic='';try{lic=License.label().replace(/<[^>]+>/g,'')}catch(e){}
+  const nm=s.name||'Your Diagnostic Center';const ini=nm.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  L.classList.add('np');if(L.style.display!=='none')L.style.display='block';
+  L.innerHTML=`<div class="np-w"><div class="np-c">
+   <div class="np-hd"><div class="l"><div class="np-lg">${s.logo?`<img src="${esc(s.logo)}" alt="">`:esc(ini)}</div><div style="min-width:0"><div class="np-nm">${esc(nm)}</div>${s.tagline?`<div class="np-tg">${esc(s.tagline)}</div>`:''}</div></div>
+    <div class="np-br"><b>AMAZ <span>Diagnostic</span></b><div class="np-on"><i></i>${navigator.onLine===false?'Working offline':'System online'}</div></div></div>
+   <svg width="100%" height="48" viewBox="0 0 800 48" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26 H120 L132 26 L140 10 L150 42 L162 2 L174 46 L184 26 H360 L370 26 L378 14 L386 38 L394 26 H560 L572 26 L580 10 L590 42 L602 2 L614 46 L624 26 H800" fill="none" stroke="#b6e3dc" stroke-width="2"/><path class="np-ekg" d="M0 26 H120 L132 26 L140 10 L150 42 L162 2 L174 46 L184 26 H360 L370 26 L378 14 L386 38 L394 26 H560 L572 26 L580 10 L590 42 L602 2 L614 46 L624 26 H800" fill="none" stroke="#dc2626" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+   <div class="np-h2"><h2>Select your panel to sign in</h2><span class="bn">আপনার প্যানেল বেছে নিন</span></div>${msg?`<div class="np-msg">${esc(msg)}</div>`:''}
+   <div class="np-tiles" style="grid-template-columns:repeat(${Math.min(keys.length,8)},minmax(0,1fr))">${tiles}</div>
+   <div class="np-ft">${esc(APP.name)} v${esc(APP.ver)}${lic?' · '+esc(lic):''}${s.phone?` · Hotline <b>${esc(s.phone)}</b>`:''} · Powered by <b style="color:#0f766e">${esc(APP.vendor||'AMAZ ERP Solution')}</b>${hasCloud?' · <a id="lcloud">Cloud setup (new computer)</a>':''}</div>
+  </div>${npStreet()}</div>`;
+  $$('[data-npk]',L).forEach(b=>b.onclick=()=>{L.classList.remove('np');L.style.display='grid';panelLogin(b.dataset.npk)});
+  const c=$('#lcloud',L);if(c)c.onclick=()=>CloudUI.modal(async()=>{await License.init();if(!License.gate())showLogin('Data loaded from cloud - select your panel to sign in')});
+  setTimeout(()=>{const f=$('.np-t',L);f&&f.focus({preventScroll:true})},80)}
+{const _sl=showLogin;showLogin=function(msg){_sl(msg);try{npRender()}catch(e){console.warn(e)}}}
+{const _pl=panelLogin;panelLogin=function(){const L=$('#login');if(L&&L.classList.contains('np')){L.classList.remove('np');if(L.style.display!=='none')L.style.display='grid'}return _pl.apply(this,arguments)}}
+CHANGELOG.unshift({v:'2.18.0',d:'2026-12-13',n:['New panel-select page: center name and logo, moving heartbeat line, round colour icons for every panel, module cards (Diagnostic, Doctor Serial & TV Call, Prescription, Pharmacy & Accounts), "works without internet" bar, and a street at the bottom where patients walk in and an ambulance and a car drive to the diagnostic center','The page fits every screen: 8 panels in one row on a big monitor, 4 per row on a small one, 2 per row on a phone']});
+CHANGELOG.unshift({v:'2.19.0',d:'2026-12-14',n:['Panel page: new premium panel icons (gradient badges with a shine) that match each panel - Managing Director, Administration (shield), Reception (desk bell), Report Delivery, Laboratory (microscope), X-Ray (chest film), Doctor (stethoscope), Pharmacy (pills)','Panel page: the module cards and the green bar are now part of a realistic street scene - a diagnostic building with the lab and chamber windows, the serial TV at the entrance, a pharmacy shop and a "works without internet" billboard; patients walk in, an ambulance, a car, a CNG and a rickshaw pass by']});
+/* ===================== v2.20.0 — sign-in page: realistic clinic (reception, lab, doctor's chamber, patients) + premium sign-in card ===================== */
+const NL_CSS=`<style id="nl_css">#login.nl{display:block;background:linear-gradient(135deg,#eef7f5 0%,#e8f1fb 100%)!important;animation:none!important;overflow:auto}
+#login.nl .nl-w{width:100%;min-height:100vh;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:34px;align-items:center;padding:28px 44px;max-width:1560px;margin:0 auto;font-family:Inter,'Segoe UI',system-ui,sans-serif;color:#0f172a}
+#login.nl .bn{font-family:'Hind Siliguri','SolaimanLipi','Nirmala UI','Noto Sans Bengali',sans-serif}
+.nl-l{display:flex;flex-direction:column;gap:16px;min-width:0}.nl-hd{display:flex;align-items:center;gap:14px}
+.nl-lg{width:56px;height:56px;border-radius:15px;background:#fff;border:1.5px solid #ccebe6;display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:900;color:#0f766e;font-size:20px;box-shadow:0 6px 16px rgba(15,118,110,.12);flex:none}.nl-lg img{width:100%;height:100%;object-fit:contain}
+.nl-nm{font-size:24px;font-weight:900;color:#0b2545;text-transform:uppercase;line-height:1.1}.nl-tg{font-size:13.5px;color:#475569;margin-top:3px}
+.nl-t{font-size:34px;font-weight:900;color:#0b2545;line-height:1.1}.nl-t span{color:var(--b)}.nl-st{font-size:17px;color:#334155;margin-top:5px}
+.nl-sc{border-radius:26px;overflow:hidden;background:#fff;border:1px solid #d3e7e3;box-shadow:0 22px 50px rgba(11,37,69,.13)}.nl-sc svg{display:block;width:100%;height:auto}
+.nl-ch{display:flex;gap:10px;flex-wrap:wrap}.nl-ch span{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:#fff;border:1px solid #d3e7e3;font-size:14.5px;font-weight:600;color:#0b2545;box-shadow:0 2px 6px rgba(11,37,69,.04)}.nl-ch i{width:9px;height:9px;border-radius:50%}
+#login.nl .plog.nlc{width:auto;min-height:0;display:block;border-radius:26px;background:#fff;box-shadow:0 26px 60px rgba(11,37,69,.18);border:1px solid #e2e8f0;overflow:hidden;position:relative}
+#login.nl .nlc::before{content:'';display:block;height:6px;background:linear-gradient(90deg,var(--a),var(--b))}
+#login.nl .nlc .rt{padding:26px 32px 22px}
+#login.nl .nlc .rt a.bk{display:inline-flex;align-items:center;gap:6px;color:var(--b);font-weight:700;font-size:13.5px;margin-bottom:10px;text-decoration:none}
+#login.nl .nlc .ekg{display:block;width:100%;height:26px;margin:2px 0 10px}
+#login.nl .nlc .rt h3{font-size:25px;font-weight:900;color:#0b2545}#login.nl .nlc .rt .s{margin:2px 0 6px}
+#login.nl .nlc .nlb{position:relative;width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;background:radial-gradient(circle at 32% 26%,var(--a) 0%,var(--b) 78%);box-shadow:0 10px 22px -6px var(--b),inset 0 2px 3px rgba(255,255,255,.45),inset 0 -4px 8px rgba(0,0,0,.16)}
+#login.nl .nlc .nlb::before{content:'';position:absolute;inset:4px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35)}#login.nl .nlc .nlb::after{content:'';position:absolute;left:16%;top:9%;width:52%;height:30%;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0))}
+#login.nl .nlc .nlb svg{position:relative;width:32px;height:32px;stroke:#fff;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#login.nl .nlc label{font-size:13px;font-weight:700;color:#0b2545;margin:14px 0 6px}
+#login.nl .nlc .iw input{background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:13px 42px 13px 14px;font-size:15px;width:100%;box-sizing:border-box;transition:border-color .15s,box-shadow .15s}
+#login.nl .nlc .iw input:focus{border:2px solid var(--b);background:#fff;box-shadow:0 0 0 4px color-mix(in srgb,var(--b) 16%,transparent);outline:none}
+#login.nl .nlc .iw b{top:12px}
+#login.nl .nlc .go{margin-top:18px;height:52px;padding:0;border-radius:12px;font-size:16px;font-weight:800;background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 12px 24px -8px var(--b);transition:transform .15s,filter .15s}
+#login.nl .nlc .go:hover{transform:translateY(-1px);filter:brightness(1.06)}
+.nl-sw{border-top:1px solid #e2e8f0;margin-top:14px;padding-top:12px}.nl-sw span{display:block;font-size:12px;font-weight:700;color:#64748b;margin-bottom:8px}.nl-sw div{display:flex;gap:8px;flex-wrap:wrap}
+.nl-sw button{width:34px;height:34px;border-radius:50%;border:0;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 32% 26%,var(--a),var(--b));box-shadow:0 4px 10px -3px var(--b);transition:transform .15s}
+.nl-sw button:hover{transform:translateY(-2px) scale(1.06)}.nl-sw button.on{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--b)}.nl-sw svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nl-still .npL,.nl-still .npA,.nl-still .npB{animation:none!important}
+.nlTyp{animation:nltyp .28s ease-in-out infinite alternate}@keyframes nltyp{to{transform:translateY(2.5px)}}
+.nlRc{animation:nlrc 3.4s ease-in-out infinite}@keyframes nlrc{0%,25%{transform:translateY(12px);opacity:0}50%,88%{transform:translateY(0);opacity:1}100%{opacity:0}}
+.nlWalk{animation:nlwalk 9s linear infinite}@keyframes nlwalk{0%{transform:translateX(-90px);opacity:0}6%{opacity:1}62%{transform:translateX(150px)}88%{transform:translateX(150px);opacity:1}100%{transform:translateX(150px);opacity:0}}
+.nlLean{transform-box:fill-box;transform-origin:50% 100%;animation:nllean 3.2s ease-in-out infinite}@keyframes nllean{0%,100%{transform:rotate(0)}50%{transform:rotate(-5deg)}}
+.nlNod{transform-box:fill-box;transform-origin:50% 100%;animation:nlnod 2.6s ease-in-out infinite}@keyframes nlnod{0%,100%{transform:rotate(0)}50%{transform:rotate(-3deg)}}
+.nlPaper{animation:nlpaper 6s ease-in-out infinite}@keyframes nlpaper{0%,35%{transform:translateY(24px);opacity:0}55%,88%{transform:translateY(0);opacity:1}100%{opacity:0}}
+.nlHeart{transform-box:fill-box;transform-origin:50% 50%;animation:nlbeat 1s ease-in-out infinite}@keyframes nlbeat{0%,100%{transform:scale(1)}15%{transform:scale(1.2)}30%{transform:scale(1)}45%{transform:scale(1.1)}}
+.nlLed{animation:npglow2 1s steps(2) infinite}
+@media(max-width:1100px){#login.nl .nl-w{grid-template-columns:1fr;max-width:520px}.nl-sc,.nl-ch,.nl-t,.nl-st{display:none}}
+@media(max-height:820px){#login.nl .nl-w{padding:16px 36px;gap:26px}.nl-t{font-size:27px}.nl-st{font-size:15px}.nl-l{gap:11px}.nl-lg{width:46px;height:46px}.nl-nm{font-size:20px}#login.nl .nlc .rt{padding:18px 28px 16px}#login.nl .nlc label{margin:9px 0 5px}#login.nl .nlc .go{margin-top:13px;height:48px}}
+@media(prefers-reduced-motion:reduce){#login.nl *{animation:none!important}}</style>`;
+function nlCoat(dx=0){return `<path d="M${-15+dx} -86 Q0 -92 ${15+dx} -86 L${17+dx} -40 L${-17+dx} -40 Z" fill="#fff" stroke="#cbd5e1" stroke-width="1.4"/><path d="M${-4+dx} -88 L${dx} -74 L${4+dx} -88" fill="none" stroke="#cbd5e1" stroke-width="1.4"/><path d="M${dx} -74v30" stroke="#e2e8f0" stroke-width="1.4"/>`}
+function nlScene(){const bn="font-family=\"'Hind Siliguri','SolaimanLipi','Nirmala UI','Noto Sans Bengali',sans-serif\"";const IN='font-family="Inter,Arial,sans-serif"';
+  const still=(x,y,s,p)=>`<g class="nl-still" transform="translate(${x} ${y}) scale(${s})">${p}</g>`;
+  const sign=(x,w,t,b,c)=>`<g transform="translate(${x} 34)"><path d="M${w/2-30} 0v10M${w/2+30} 0v10" stroke="#94a3b8" stroke-width="1.5"/><rect y="10" width="${w}" height="40" rx="8" fill="${c}"/><rect y="10" width="${w}" height="40" rx="8" fill="url(#nlShine)"/><text x="${w/2}" y="27" text-anchor="middle" ${IN} font-size="11.5" font-weight="900" fill="#fff" letter-spacing="1.2">${t}</text><text x="${w/2}" y="43" text-anchor="middle" ${bn} font-size="11" font-weight="600" fill="rgba(255,255,255,.85)">${b}</text></g>`;
+  const light=x=>`<g><ellipse cx="${x}" cy="10" rx="34" ry="5" fill="#fff"/><path d="M${x-34} 12 L${x-80} 150 H${x+80} L${x+34} 12z" fill="url(#nlBeam)"/></g>`;
+  const chair=(x,c='#0f766e')=>`<g transform="translate(${x} 0)"><rect x="0" y="372" width="40" height="7" rx="3" fill="${c}"/><rect x="2" y="340" width="7" height="34" rx="3" fill="${c}"/><path d="M6 379v26M36 379v26" stroke="#64748b" stroke-width="3"/></g>`;
+  return `<svg viewBox="0 0 960 470" aria-hidden="true">
+ <defs><linearGradient id="nlWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7fbfa"/><stop offset="1" stop-color="#e9f3f1"/></linearGradient>
+  <linearGradient id="nlFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe9e7"/><stop offset="1" stop-color="#c9d8d5"/></linearGradient>
+  <linearGradient id="nlGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0f2fe" stop-opacity=".75"/><stop offset="1" stop-color="#bae6fd" stop-opacity=".45"/></linearGradient>
+  <linearGradient id="nlBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8dc" stop-opacity=".55"/><stop offset="1" stop-color="#fff8dc" stop-opacity="0"/></linearGradient>
+  <linearGradient id="nlShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="nlWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b7793f"/><stop offset="1" stop-color="#8a5a2b"/></linearGradient>
+  <linearGradient id="nlTeal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14b8a6"/><stop offset="1" stop-color="#0f766e"/></linearGradient></defs>
+ <rect width="960" height="380" fill="url(#nlWall)"/><rect y="0" width="960" height="14" fill="#cfdedb"/>
+ ${Array.from({length:12},(_,i)=>`<path d="M${i*80} 14v366" stroke="#eef5f4" stroke-width="2"/>`).join('')}
+ <rect y="380" width="960" height="90" fill="url(#nlFloor)"/>${Array.from({length:13},(_,i)=>`<path d="M${i*80} 380 L${i*80+(i*80-480)*.5} 470" stroke="#bfcfcb" stroke-width="1.2"/>`).join('')}<path d="M0 410H960M0 444H960" stroke="#bfcfcb" stroke-width="1.2"/>
+ <rect y="372" width="960" height="8" fill="#b9cbc7"/>
+ ${light(160)}${light(480)}${light(800)}
+ <!-- glass walls -->
+ <g><rect x="316" y="14" width="10" height="366" fill="#94a3b8"/><rect x="636" y="14" width="10" height="366" fill="#94a3b8"/><rect x="326" y="60" width="6" height="320" fill="url(#nlGlass)"/><rect x="646" y="60" width="6" height="320" fill="url(#nlGlass)"/></g>
+ ${sign(70,180,'RECEPTION','রিসেপশন ও বিলিং','#0f766e')}${sign(390,180,'LABORATORY','ল্যাবরেটরি','#15803d')}${sign(712,180,"DOCTOR'S CHAMBER",'ডাক্তারের চেম্বার','#be123c')}
+ <!-- RECEPTION: serving TV, plant, counter, receptionist, waiting patients -->
+ <g transform="translate(176 104)"><rect width="122" height="70" rx="7" fill="#0b2545" stroke="#334155" stroke-width="3"/><text x="10" y="17" ${IN} font-size="9" font-weight="800" fill="#5eead4" letter-spacing=".8">NOW SERVING</text><circle class="nlLed" cx="112" cy="13" r="3.5" fill="#ef4444"/>
+  <g ${IN} font-weight="900"><g class="npTvA"><text x="10" y="52" font-size="30" fill="#fbbf24">13</text><text x="52" y="49" font-size="12" fill="#e2e8f0">→ ROOM 3</text></g><g class="npTvB"><text x="10" y="52" font-size="30" fill="#fbbf24">14</text><text x="52" y="49" font-size="12" fill="#e2e8f0">→ ROOM 1</text></g></g><path d="M61 70v10" stroke="#334155" stroke-width="4"/></g>
+ <g transform="translate(22 250)"><path d="M10 122h36l-5-34H15z" fill="#d6d3d1"/><path d="M28 90C10 70 6 44 14 30c12 12 16 32 14 60zM28 90c4-30 16-50 30-56 4 22-10 44-30 56zM28 90c-6-24-2-48 10-62 8 20 4 44-10 62z" fill="#3f9f6b"/><path d="M28 90c-14-10-26-12-34-6 10 10 22 12 34 6z" fill="#56c08a"/></g>
+ ${still(196,372,1.18,npP({k:'f',shirt:'#0f766e',orna:'#99f6e4',skin:'#e0b08a',hair:'#1f2937'}))}
+ <path d="M183 252c0-16 26-16 26 0" stroke="#1f2937" stroke-width="2.5" fill="none"/><rect x="180" y="248" width="6" height="10" rx="2" fill="#1f2937"/>
+ <g class="nlTyp"><circle cx="186" cy="300" r="4.5" fill="#e0b08a"/><circle cx="206" cy="302" r="4.5" fill="#e0b08a"/></g>
+ <g><path d="M92 300 H300 V378 H92z" fill="url(#nlTeal)"/><rect x="84" y="292" width="226" height="12" rx="4" fill="url(#nlWood)"/><path d="M92 330H300" stroke="rgba(255,255,255,.22)" stroke-width="2"/><rect x="150" y="318" width="96" height="30" rx="5" fill="rgba(255,255,255,.14)"/><path d="M190 324v18M181 333h18" stroke="#fff" stroke-width="4"/><text x="246" y="339" ${IN} font-size="8.5" font-weight="800" fill="#ccfbf1" text-anchor="end">BILLING</text></g>
+ <g><rect x="216" y="258" width="52" height="34" rx="4" fill="#1e293b"/><rect x="220" y="262" width="44" height="26" rx="2" fill="#7dd3fc"/><path d="M224 268h18M224 274h30M224 280h14" stroke="#0b2545" stroke-width="2" stroke-linecap="round" class="nlLed"/><path d="M242 292v-4" stroke="#1e293b" stroke-width="5"/></g>
+ <g><rect x="102" y="276" width="34" height="16" rx="3" fill="#334155"/><g class="nlRc"><rect x="108" y="262" width="22" height="16" fill="#fff" stroke="#cbd5e1"/><path d="M112 267h14M112 271h10" stroke="#94a3b8" stroke-width="1.5"/></g></g>
+ ${chair(8,'#0d9488')}${chair(50,'#0d9488')}
+ <g class="nl-still" transform="translate(28 372) scale(1.02)"><path d="M-12 -84 Q0 -90 12 -84 L13 -40 L-13 -40 Z" fill="#7c3aed"/><path d="M-6 -40 L22 -40 L22 -4" stroke="#334155" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="0" cy="-99" r="9.5" fill="#c08b63"/><path d="M-10 -101a10 10 0 0 1 20 0c-3-4-17-4-20 0z" fill="#111827"/><path d="M12 -78 L22 -58" stroke="#7c3aed" stroke-width="7" stroke-linecap="round"/></g>
+ <g class="nlWalk"><g transform="translate(-10 378) scale(1.1)">${npP({k:'m',shirt:'#f97316',pants:'#1e3a8a',skin:'#f1c7a3',hair:'#111827'})}</g></g>
+ <!-- LAB: shelves, analyser, bench, technician -->
+ <g transform="translate(350 104)"><rect width="134" height="6" rx="2" fill="#94a3b8"/><rect y="44" width="134" height="6" rx="2" fill="#94a3b8"/>${[0,1,2,3,4,5,6].map(i=>`<rect x="${6+i*18}" y="${-22+(i%2)*4}" width="12" height="${22-(i%2)*4}" rx="2" fill="${['#93c5fd','#fca5a5','#fde68a','#86efac','#c4b5fd','#fdba74','#a5f3fc'][i]}"/><rect x="${8+i*18}" y="${-26+(i%2)*4}" width="8" height="5" fill="#64748b"/>`).join('')}${[0,1,2,3,4].map(i=>`<rect x="${8+i*25}" y="${20}" width="18" height="24" rx="3" fill="#fff" stroke="#94a3b8"/><rect x="${10+i*25}" y="30" width="14" height="12" rx="2" fill="${['#60a5fa','#f472b6','#34d399','#fbbf24','#a78bfa'][i]}" opacity=".8"/>`).join('')}</g>
+ <g transform="translate(516 196)"><rect width="100" height="96" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/><rect x="10" y="10" width="80" height="44" rx="4" fill="#0b2545"/>${[0,1,2,3,4,5].map(i=>`<rect x="${18+i*12}" y="${44-[18,26,14,30,22,16][i]}" width="7" height="${[18,26,14,30,22,16][i]}" fill="#22c55e" opacity=".85"/>`).join('')}<circle class="nlLed" cx="20" cy="70" r="4" fill="#22c55e"/><circle cx="34" cy="70" r="4" fill="#f59e0b"/><rect x="50" y="64" width="40" height="12" rx="3" fill="#cbd5e1"/><text x="50" y="91" text-anchor="middle" ${IN} font-size="7" font-weight="800" fill="#475569">ANALYZER</text></g>
+ <g class="nl-still" transform="translate(430 374) scale(1.2)"><g class="nlLean">${npP({k:'m',shirt:'#16a34a',pants:'#334155',skin:'#d9a27a',hair:'#111827'})}${nlCoat()}<path d="M-10 -108q10-9 20 0v-3q-10-8-20 0z" fill="#15803d"/></g></g>
+ <g><rect x="340" y="300" width="290" height="12" rx="4" fill="#f8fafc" stroke="#cbd5e1"/><rect x="350" y="312" width="270" height="66" fill="#cbd5e1"/><path d="M440 312v66M530 312v66" stroke="#b6c4c1" stroke-width="2"/><circle cx="430" cy="345" r="2.5" fill="#64748b"/><circle cx="452" cy="345" r="2.5" fill="#64748b"/><circle cx="520" cy="345" r="2.5" fill="#64748b"/><circle cx="542" cy="345" r="2.5" fill="#64748b"/></g>
+ <g transform="translate(456 300)"><rect x="-14" y="-10" width="42" height="10" rx="3" fill="#334155"/><path d="M0 -10v-36l14-16" stroke="#334155" stroke-width="7" stroke-linecap="round" fill="none"/><rect x="6" y="-74" width="11" height="22" rx="3" fill="#475569" transform="rotate(-38 11 -63)"/><circle class="nlLed" cx="6" cy="-18" r="3.5" fill="#fde047"/></g>
+ <g transform="translate(530 262)"><rect width="56" height="38" rx="3" fill="#e2e8f0" stroke="#94a3b8"/>${[0,1,2,3].map(i=>`<rect x="${6+i*12}" y="-16" width="8" height="40" rx="4" fill="#fff" stroke="#94a3b8"/><rect x="${7+i*12}" y="${4-i*3}" width="6" height="${19+i*3}" rx="3" fill="${['#ef4444','#f59e0b','#3b82f6','#a855f7'][i]}"/><circle class="npBub" style="animation-delay:${i*.55}s" cx="${10+i*12}" cy="20" r="1.6" fill="#fff"/>`).join('')}</g>
+ <g transform="translate(606 282)"><circle r="15" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/><g class="npSync" style="animation-duration:.8s"><path d="M0 -12v24M-12 0h24" stroke="#0f766e" stroke-width="3.5" stroke-linecap="round"/></g><circle r="3.5" fill="#0f766e"/></g>
+ <g transform="translate(354 196)"><g class="nlPaper"><rect width="64" height="80" rx="5" fill="#fff" stroke="#cbd5e1"/><rect width="64" height="14" rx="5" fill="#15803d"/><text x="32" y="10" text-anchor="middle" ${IN} font-size="7" font-weight="800" fill="#fff">LAB REPORT</text><path d="M9 24h46M9 34h30M9 44h38M9 54h24" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="66" r="9" fill="#16a34a"/><path d="M45.5 66l3 3 5.5-6" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></g></g>
+ <!-- DOCTOR'S CHAMBER: certificates, ECG monitor, desk, doctor, patient -->
+ <g transform="translate(672 112)"><rect width="46" height="34" rx="2" fill="#fff" stroke="#b7793f" stroke-width="3"/><path d="M8 12h30M8 19h22M8 26h26" stroke="#cbd5e1" stroke-width="2.5"/><rect x="56" width="46" height="34" rx="2" fill="#fff" stroke="#b7793f" stroke-width="3"/><circle cx="79" cy="17" r="8" fill="#fde68a" stroke="#d97706" stroke-width="2"/></g>
+ <g transform="translate(800 100)"><rect width="140" height="84" rx="8" fill="#0b2545" stroke="#334155" stroke-width="3"/><path class="npEcg" d="M8 54h22l6-16 8 32 8-26 6 10h24l6-12 6 18 6-10h30" fill="none" stroke="#22c55e" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><g class="nlHeart"><path d="M120 16c-4-5-12-1-8 6l8 7 8-7c4-7-4-11-8-6z" fill="#ef4444"/></g><text x="10" y="22" ${IN} font-size="12" font-weight="900" fill="#f87171">76 <tspan font-size="8" fill="#94a3b8">BPM</tspan></text><text x="10" y="76" ${IN} font-size="8" font-weight="700" fill="#5eead4">SpO₂ 98%</text></g>
+ <g class="nl-still" transform="translate(860 360) scale(1.25)"><g class="nlNod">${npP({k:'m',shirt:'#0ea5e9',pants:'#1e293b',skin:'#e0b08a',hair:'#4b5563'})}${nlCoat()}<path d="M-6 -84c-6 12 0 24 8 24s12-8 12-18" fill="none" stroke="#e11d48" stroke-width="2.4"/><circle cx="14" cy="-80" r="3" fill="#e11d48"/></g></g>
+ <g><rect x="760" y="300" width="190" height="12" rx="4" fill="url(#nlWood)"/><rect x="770" y="312" width="170" height="66" fill="#9a6532"/><path d="M820 312v66" stroke="#7c4f24" stroke-width="2"/><rect x="784" y="282" width="40" height="18" rx="2" fill="#fff" stroke="#cbd5e1"/><path d="M790 288h26M790 294h18" stroke="#94a3b8" stroke-width="2"/><rect x="900" y="270" width="10" height="30" rx="3" fill="#475569"/><circle cx="905" cy="266" r="8" fill="#e2e8f0"/></g>
+ <g transform="translate(704 0)">${chair(0,'#be123c')}</g>
+ <g class="nl-still" transform="translate(722 372) scale(1.05)"><path d="M-12 -84 Q0 -90 12 -84 L13 -40 L-13 -40 Z" fill="#db2777"/><path d="M-12 -82 L12 -60" stroke="#fde68a" stroke-width="5" stroke-linecap="round"/><path d="M-6 -40 L22 -40 L22 -4" stroke="#fbcfe8" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="0" cy="-99" r="9.5" fill="#f1c7a3"/><path d="M-10 -100a10 10 0 0 1 20 0c0-3-3-10-10-10s-10 7-10 10z" fill="#111827"/><circle cx="7" cy="-107" r="4" fill="#111827"/><path d="M12 -78 L24 -62" stroke="#db2777" stroke-width="7" stroke-linecap="round"/></g>
+ <g ${bn} font-size="12" font-weight="700" fill="#475569"><text x="54" y="432" text-anchor="middle">রোগী অপেক্ষায়</text><text x="480" y="432" text-anchor="middle">নমুনা পরীক্ষা ও রিপোর্ট</text><text x="800" y="432" text-anchor="middle">ডাক্তার রোগী দেখছেন</text></g>
+</svg>`}
+function nlRender(k){const L=$('#login');if(!L)return;const rt=$('.rt',L);if(!rt||!$('#lu',rt))return;const p=PANELS.find(x=>x.k===k);if(!p)return;const s=S();
+  const ic=(typeof NP_IC!=='undefined'&&NP_IC[k])||[p.c1,p.c2,''];
+  if(!$('#nl_css'))document.head.insertAdjacentHTML('beforeend',NL_CSS);
+  /* premium badge in place of the old icon, a heartbeat line under the back link */
+  try{const head=$('#pl_bk',rt).nextElementSibling;const old=head&&head.firstElementChild;if(old&&ic[2]){const b=document.createElement('span');b.className='nlb';b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ic[2]}</svg>`;old.replaceWith(b)}
+    $('#pl_bk',rt).insertAdjacentHTML('afterend',`<svg class="ekg" viewBox="0 0 400 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14H90l8-10 8 20 8-14 6 4H230l8-12 10 22 8-10H400" fill="none" stroke="#e2e8f0" stroke-width="2"/><path class="np-ekg" d="M0 14H90l8-10 8 20 8-14 6 4H230l8-12 10 22 8-10H400" fill="none" stroke="${ic[1]}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`)}catch(e){}
+  const keys=PANELS.map(x=>x.k);
+  const sw=`<div class="nl-sw"><span class="bn">অন্য প্যানেলে যান</span><div>${keys.map(x=>{const q=PANELS.find(y=>y.k===x);const c=(typeof NP_IC!=='undefined'&&NP_IC[x])||[q.c1,q.c2,''];return `<button type="button" title="${esc(q.t)}" data-nlk="${esc(x)}" class="${x===k?'on':''}" style="--a:${c[0]};--b:${c[1]}"><svg viewBox="0 0 24 24">${c[2]}</svg></button>`}).join('')}</div></div>`;
+  const nm=s.name||'Your Diagnostic Center';const ini=nm.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  const card=document.createElement('div');card.className='plog nlc';card.appendChild(rt);rt.insertAdjacentHTML('beforeend',sw);
+  const keepCss=$$('style',L);L.classList.add('nl');L.style.display='block';L.innerHTML='';keepCss.forEach(x=>L.appendChild(x));
+  const w=document.createElement('div');w.className='nl-w';w.style.cssText=`--a:${ic[0]};--b:${ic[1]}`;
+  w.innerHTML=`<div class="nl-l"><div class="nl-hd"><div class="nl-lg">${s.logo?`<img src="${esc(s.logo)}" alt="">`:esc(ini)}</div><div style="min-width:0"><div class="nl-nm">${esc(nm)}</div>${s.tagline?`<div class="nl-tg">${esc(s.tagline)}</div>`:''}</div></div>
+   <div><div class="nl-t">Smart Diagnostic, <span>Smarter Care</span></div><div class="nl-st bn">রিসেপশন থেকে রিপোর্ট — ডাক্তার, ল্যাব আর রোগী, সব এক সফটওয়্যারে</div></div>
+   <div class="nl-sc">${nlScene()}</div>
+   <div class="nl-ch bn"><span><i style="background:#0f9488"></i>বিল ও রিসিট</span><span><i style="background:#16a34a"></i>ল্যাব রিপোর্ট</span><span><i style="background:#e11d48"></i>প্রেসক্রিপশন</span><span><i style="background:#4f46e5"></i>অনলাইন রিপোর্ট (QR)</span><span><i style="background:#f59e0b"></i>সিরিয়াল ও টিভি কল</span></div></div>`;
+  w.appendChild(card);L.appendChild(w);
+  $$('[data-nlk]',L).forEach(b=>b.onclick=()=>panelLogin(b.dataset.nlk));
+  setTimeout(()=>{const u=$('#lu');u&&u.focus()},60)}
+{const _pl=panelLogin;panelLogin=function(k,msg){const L=$('#login');if(L){L.classList.remove('nl')}const r=_pl.apply(this,arguments);try{nlRender(k)}catch(e){console.warn(e)}return r}}
+{const _sl=showLogin;showLogin=function(){const L=$('#login');if(L)L.classList.remove('nl');return _sl.apply(this,arguments)}}
+
+CHANGELOG.unshift({v:'2.20.0',d:'2026-12-14',n:['New sign-in page: on the left a realistic clinic - reception with the serial TV, billing counter and waiting patients, the laboratory with analyser, microscope, test tubes and a lab report coming out, and the doctor\'s chamber with an ECG monitor, the doctor and a patient; people move and screens change','Premium sign-in card in the colour of the chosen panel: gradient badge, heartbeat line, clear boxes, and buttons to switch to another panel']});
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>
