@@ -1,7 +1,7 @@
 /* AMAZ Diagnostic — service worker
    Opens offline after it has been opened once with internet; loads the newest index.html when online. */
 const PREFIX='amaz-diagnostic-v';
-const CACHE=PREFIX+'68';
+const CACHE=PREFIX+'69';
 const LIBS='amaz-diagnostic-libs-v1';            /* CDN libraries — kept across versions */
 const SHELL=['./index.html','./manifest.webmanifest','./app-icon-192.png','./app-icon-512.png','./app-icon-maskable-192.png','./app-icon-maskable-512.png','./apple-touch-icon.png'];
 const CDN=/^https:\/\/(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
@@ -30,7 +30,7 @@ async function page(e){const fresh=new URL('./index.html',self.registration.scop
   const net=fetch(fresh.href,{cache:'no-store'}).then(async r=>{if(r&&r.ok){const c=await caches.open(CACHE);await c.put('./index.html',r.clone());await c.put('./',r.clone())}return r});
   try{e.waitUntil(net.catch(()=>{}))}catch(x){}
   const hit=await fromAnyCache();
-  try{const r=await Promise.race([net,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),hit?4500:25000))]);if(r&&r.ok)return r}catch(x){}
+  try{const r=await Promise.race([net,new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),hit?8000:30000))]);if(r&&r.ok)return r}catch(x){}
   if(hit)return hit;
   return new Response(OFFLINE_HTML,{status:200,headers:{'Content-Type':'text/html; charset=utf-8'}})}
 
@@ -41,6 +41,10 @@ self.addEventListener('fetch',e=>{const req=e.request;if(req.method!=='GET')retu
   if(u.origin!==location.origin)return;
   const scopePath=new URL(self.registration.scope).pathname;
   const isPage=req.mode==='navigate'||u.pathname===scopePath||u.pathname.endsWith('/')||u.pathname.endsWith('/index.html');
+  /* the update button asks for the new copy (index.html?v=..&t=.. or ?upd=1): always from the internet, however long it takes */
+  if(isPage&&(u.searchParams.has('upd')||(u.searchParams.has('v')&&u.searchParams.has('t')))){e.respondWith((async()=>{try{const f=new URL('./index.html',self.registration.scope);f.searchParams.set('b',Date.now());
+      const r=await withTimeout(f.href,{cache:'no-store'},120000);if(r&&r.ok){const c=await caches.open(CACHE);await c.put('./index.html',r.clone());await c.put('./',r.clone())}return r}
+    catch(x){const hit=await fromAnyCache();return hit||new Response('',{status:504,statusText:'Offline'})}})());return}
   if(isPage){e.respondWith(page(e));return}
   if(u.pathname.endsWith('version.json')){e.respondWith(fetch(req,{cache:'no-store'}).catch(()=>new Response('{}',{headers:{'Content-Type':'application/json'}})));return}
   /* other files of this app: cache-first, else network (and keep a copy) */
