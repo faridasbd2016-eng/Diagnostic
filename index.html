@@ -1531,9 +1531,9 @@ SCREENS.appt={t:'Doctor Serial',tab:'list',date:today(),con:'',render(el){el.inn
     const cn=id=>{const c=DB.get('consultants',id)||DB.get('referrers',id);if(c)return c.name;const d=allDocs.find(x=>x.id===id||x.conId===id);return d?d.name:'-'};
     const SB={waiting:'<span class="bdg b-collected">Waiting</span>',seen:'<span class="bdg b-verified">Seen</span>',cancelled:badge('cancelled')};
     const cols=[{t:'Serial',cls:'c',v:a=>a.serial,h:a=>`<b style="font-size:16px">${a.serial}</b>`},{t:'Patients',v:a=>a.patName,h:a=>`<b>${esc(a.patName)}</b><br><small class="muted">${esc(ageStr(a))} ${esc(sexStr(a.sex))} · ${esc(a.phone||'')}</small>`},{t:'Doctor',v:a=>cn(a.conId)},{t:'Type',v:a=>a.type},
-      {t:'Fee',cls:'r',v:a=>money(a.fee)},{t:'Paid',cls:'r',v:a=>money(Idx.apaid(a.id)),h:a=>{const p=Idx.apaid(a.id);return `<span class="${p<num(a.fee)&&a.status!=='cancelled'?'err':''}">${money(p)}</span>`}},{t:'Status',h:a=>SB[a.status]||''},
-      {t:'',cls:'r',h:a=>a.status==='cancelled'?'':`${a.status==='waiting'?`<button class="ib" data-act="seen" data-id="${a.id}">✓ Seen</button>`:''}${Idx.apaid(a.id)<num(a.fee)?`<button class="ib" data-act="pay" data-id="${a.id}">Tk Collect</button>`:''}${a.phone?`<button class="ib" data-act="wa" data-id="${a.id}">💬</button>`:''}<button class="ib" data-act="pr" data-id="${a.id}">🖨</button><button class="ib" data-act="e" data-id="${a.id}">Edit</button><button class="ib d" data-act="x" data-id="${a.id}">Cancel</button>`}];
-    dataTable($('#ap_tb'),{key:'appt',rows,cols,empty:'No serials on this date',on:{seen:id=>{const a=DB.get('appointments',id);DB.put('appointments',{...a,status:'seen',seenAt:Date.now()});App.soft()},pay:id=>apptCollect(id),pr:id=>Print.apptSlip(id),wa:id=>{const a=DB.get('appointments',id);waOpen(a.phone,WA.appt(a))},e:id=>ApptForm.open(id),x:id=>apptCancel(id)},
+      {t:'Fee',cls:'r',v:a=>money(a.fee)},{t:'Paid',cls:'r',v:a=>money(Idx.apaid(a.id)),h:a=>{const p=Idx.apaid(a.id);return `<span class="${p<num(a.fee)&&a.status!=='cancelled'?'err':''}">${money(p)}</span>`}},{t:'Status',h:a=>a.rej?sqBadge(a):(SB[a.status]||'')+sqBadge(a)},
+      {t:'',cls:'r',h:a=>a.status==='cancelled'?'':sqActs(a)+`${a.status==='waiting'?`<button class="ib" data-act="seen" data-id="${a.id}">✓ Seen</button>`:''}${Idx.apaid(a.id)<num(a.fee)?`<button class="ib" data-act="pay" data-id="${a.id}">Tk Collect</button>`:''}${a.phone?`<button class="ib" data-act="wa" data-id="${a.id}">💬</button>`:''}<button class="ib" data-act="pr" data-id="${a.id}">🖨</button><button class="ib" data-act="e" data-id="${a.id}">Edit</button><button class="ib d" data-act="x" data-id="${a.id}">Cancel</button>`}];
+    dataTable($('#ap_tb'),{key:'appt',rows,cols,empty:'No serials on this date',on:{...SQON,seen:id=>{const a=DB.get('appointments',id);DB.put('appointments',{...a,status:'seen',seenAt:Date.now()});App.soft()},pay:id=>apptCollect(id),pr:id=>Print.apptSlip(id),wa:id=>{const a=DB.get('appointments',id);waOpen(a.phone,WA.appt(a))},e:id=>ApptForm.open(id),x:id=>apptCancel(id)},
       foot:rs=>{const live=rs.filter(a=>a.status!=='cancelled');return footRow(cols,['',live.length+' ','','',money(sum(live,a=>a.fee)),money(sum(rs,a=>Idx.apaid(a.id))),'',''])}})}
   else{const S2=conStats();const g=id=>S2.get(id)||{n:0,fee:0,share:0,paid:0,bal:0};box.innerHTML='<div class="card" id="cn_tb"></div>';
     dataTable($('#cn_tb'),{key:'con',rows:DB.all('consultants').sort((a,b)=>String(a.name).localeCompare(b.name)),tools:'<button class="btn btn-a btn-s" data-act="new">+ New Consultant</button>',
@@ -1846,6 +1846,7 @@ function doPost(e){
   try{
     var req=JSON.parse(e.postData.contents), P=PropertiesService.getScriptProperties();
     if(req.action==='report') return out(report(req));
+    if(req.action==='sinfo'||req.action==='sbook'||req.action==='sstat') return out(sqPub(req));
     var K=P.getProperty('KEY');
     if(!K){var l0=LockService.getScriptLock();l0.waitLock(30000);try{K=P.getProperty('KEY');if(!K){P.setProperty('KEY',String(req.key));K=String(req.key)}}finally{l0.releaseLock()}}
     var lk=lockedOut(K); if(lk) return out(lk);
@@ -1853,6 +1854,7 @@ function doPost(e){
     if(req.action==='rekey') return out(rekey(req.newKey,P));
     if(req.action==='ping') return out({ok:true,now:Date.now()});
     if(req.action==='pull') return out(pull(Number(req.since||0)));
+    if(req.action==='opull') return out(opull(Number(req.since||0)));
     if(req.action==='fput') return out(fput(req.path,req.data));
     if(req.action==='fget') return out(fget(req.path));
     if(req.action==='flist') return out(flist(req.prefix));
@@ -1938,6 +1940,78 @@ function sheet(){
   return sh;
 }
 function out(o){return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON)}
+// v2.14 Serial Pro: online doctor serial (public, no secret key) + opull for the Local Server
+function sqDay(o){return Utilities.formatDate(new Date(Date.now()+o*864e5),'UTC','yyyy-MM-dd')}
+function sqDig(v){return String(v==null?'':v).replace(/[^0-9]/g,'')}
+function sqLoad(dates,wantId){var sh=sheet(),last=sh.getLastRow(),L={set:{},docs:{},ap:[],ph:{},sq:{},one:null};if(last<2)return L;
+  var D=sh.getRange(2,1,last-1,6).getValues(),i,r,c,id,j,m,ds={};(dates||[]).forEach(function(x){ds[x]=1});
+  for(i=0;i<D.length;i++){r=D[i];if(Number(r[3]))continue;c=r[0];id=String(r[1]);j=String(r[5]);
+    try{if(c==='settings'&&id==='main')L.set=JSON.parse(j);
+      else if(c==='consultants')L.docs[id]=JSON.parse(j);
+      else if(c==='media'&&id.indexOf('cph_')===0)L.ph[id.slice(4)]=JSON.parse(j).data||'';
+      else if(c==='sq')L.sq[id]=JSON.parse(j);
+      else if(c==='appointments'){if(wantId&&id===wantId)L.one=JSON.parse(j);m=j.match(/"date":"([0-9]{4}-[0-9]{2}-[0-9]{2})"/);if(m&&ds[m[1]])L.ap.push(JSON.parse(j))}}catch(x){}}
+  return L}
+function sqDaysN(s){var n=Math.round(Number(s.sqDays)||7);return Math.min(30,Math.max(1,n))}
+function sqB(a){return {id:a.id,serial:a.serial,status:a.status,date:a.date,patName:a.patName||'',conId:a.conId}}
+function sqPub(req){
+  var C=CacheService.getScriptCache(),a=req.action,g=Number(C.get('SQG')||0);
+  if(g>=300) return {ok:false,err:'The serial service is busy. Please try again in a minute.'};
+  C.put('SQG',String(g+1),60);
+  if(a==='sinfo'){var hit=C.get('SQI');if(hit){try{return JSON.parse(hit)}catch(x){}}var o=sqInfo();var t=JSON.stringify(o);if(t.length<90000)C.put('SQI',t,20);return o}
+  if(a==='sstat') return sqStat(req);
+  var lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{return sqBookS(req,C)}finally{lock.releaseLock()}
+}
+function sqInfo(){var ds=[],k;for(k=-1;k<=31;k++)ds.push(sqDay(k));var L=sqLoad(ds),s=L.set||{};
+  var ci={name:s.name||'',address:s.address||'',phone:s.phone||'',logo:(s.logo&&String(s.logo).length<60000)?s.logo:''};
+  if(!s.sqOnline) return {ok:true,off:true,c:ci,docs:[]};
+  var docs=[],cnt={},id,d;
+  for(id in L.docs){d=L.docs[id];if(!d||!d.onl||d.active===false)continue;
+    docs.push({id:id,name:d.name||'',degree:d.degree||'',spec:d.spec||'',room:d.room||'',fee:d.fee||0,fuFee:d.fuFee||0,rptFee:d.rptFee||0,days:d.days||'',time:d.time||'',onlDays:d.onlDays||[],onlMax:Number(d.onlMax)||0,note:d.onlNote||'',photo:L.ph[id]||''})}
+  docs.sort(function(x,y){return String(x.name).localeCompare(String(y.name))});
+  L.ap.forEach(function(x){if(x.status==='cancelled'||x.src!=='online')return;var o=cnt[x.conId]||(cnt[x.conId]={});o[x.date]=(o[x.date]||0)+1});
+  return {ok:true,c:ci,set:{days:sqDaysN(s),approve:!!s.sqApprove},docs:docs,cnt:cnt}}
+function sqBookS(req,C){
+  var ph=sqDig(req.phone);if(ph.indexOf('880')===0)ph=ph.slice(2);
+  if(ph.length<8||ph.length>13) return {ok:false,err:'Please write a correct mobile number'};
+  var name=String(req.name||'').replace(/[<>]/g,'').replace(/[ ]+/g,' ').trim().slice(0,60);
+  if(name.length<2) return {ok:false,err:'Please write the patient name'};
+  var date=String(req.date||''),cid=String(req.conId||'');
+  if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date)||isNaN(new Date(date+'T00:00:00Z').getTime())) return {ok:false,err:'Please choose a date'};
+  var pk='SQP_'+ph,pn=Number(C.get(pk)||0);
+  if(pn>=6) return {ok:false,err:'Too many bookings from this mobile. Please try again after 1 hour.'};
+  C.put(pk,String(pn+1),3600);
+  var L=sqLoad([date]),s=L.set||{};
+  if(!s.sqOnline) return {ok:false,err:'Online serial is closed now. Please call the center.'};
+  var dn=sqDaysN(s);if(date<sqDay(-1)||date>sqDay(dn+1)) return {ok:false,err:'Please choose a date within the next '+dn+' days'};
+  var d=L.docs[cid];if(!d||!d.onl||d.active===false) return {ok:false,err:'This doctor is not available for online serial'};
+  var wd=new Date(date+'T00:00:00Z').getUTCDay(),od=d.onlDays||[];
+  if(od.length&&od.map(Number).indexOf(wd)<0) return {ok:false,err:'The doctor does not sit on this day. Please choose another day.'};
+  var mx=0,nph=0,non=0,mine=null;
+  L.ap.forEach(function(x){if(x.date!==date)return;if(x.conId===cid)mx=Math.max(mx,Number(x.serial)||0);if(x.status==='cancelled'||x.src!=='online')return;
+    var same=sqDig(x.phone).slice(-10)===ph.slice(-10);if(same){nph++;if(x.conId===cid)mine=x}if(x.conId===cid)non++});
+  if(mine) return {ok:true,dup:true,b:sqB(mine)};
+  var lim=Math.max(1,Number(s.sqLimit)||2);
+  if(nph>=lim) return {ok:false,err:'This mobile already has '+nph+' serial(s) for this day'};
+  if(Number(d.onlMax)>0&&non>=Number(d.onlMax)) return {ok:false,err:'All online serials for this day are booked. Please choose another day.'};
+  var age=Number(req.age);age=(String(req.age||'')!==''&&age>=0&&age<=130)?Math.round(age):'';
+  var sex=['M','F','O'].indexOf(req.sex)>-1?req.sex:'M',ty=['New','Follow-up','Report'].indexOf(req.type)>-1?req.type:'New';
+  var fee=Number(ty==='Follow-up'?d.fuFee:ty==='Report'?d.rptFee:d.fee)||0,now=Date.now();
+  var id='on_'+now.toString(36)+Math.random().toString(36).slice(2,8);
+  var rec={id:id,conId:cid,date:date,serial:mx+1,type:ty,patName:name,phone:ph,age:age,ageU:'Y',sex:sex,fee:fee,status:s.sqApprove?'pending':'waiting',src:'online',ts:now,by:'Online booking',note:''};
+  push([{c:'appointments',id:id,u:now,d:0,j:JSON.stringify(rec)}],PropertiesService.getScriptProperties());
+  C.remove('SQI');
+  return {ok:true,b:sqB(rec)}}
+function sqStat(req){var id=String(req.id||''),ph=sqDig(req.ph);if(!id||ph.length<6) return {ok:false,err:'Serial not found'};
+  var L0=sqLoad([],id),a=L0.one;if(!a||sqDig(a.phone).slice(-6)!==ph.slice(-6)) return {ok:false,err:'Serial not found'};
+  var L=sqLoad([a.date]),d=L.docs[a.conId]||{},q=L.sq[a.date+'_'+a.conId]||{},cur='',ah=0,mys=Number(a.serial)||0;
+  L.ap.forEach(function(x){if(x.conId!==a.conId||x.date!==a.date)return;if(x.status==='called'&&(!cur||x.id===q.curId))cur=String(x.serial);if(x.status==='waiting'&&(Number(x.serial)||0)<mys)ah++});
+  return {ok:true,b:{serial:a.serial,status:a.status,rej:!!a.rej,date:a.date,doctor:d.name||'',room:d.room||''},cur:cur,ahead:ah,brk:q.brk&&q.brk.msg||''}}
+function opull(since){var sh=sheet(),last=sh.getLastRow();if(last<2) return {ok:true,rows:[],last:since};
+  var K=sh.getRange(2,1,last-1,5).getValues(),rows=[],mx=since,i,r;
+  for(i=0;i<K.length;i++){r=K[i];if(r[0]==='appointments'&&String(r[1]).indexOf('on_')===0&&Number(r[4])>since){var v=sh.getRange(i+2,1,1,6).getValues()[0];rows.push({c:v[0],id:String(v[1]),u:Number(v[2]),d:Number(v[3]),j:String(v[5])});if(Number(r[4])>mx)mx=Number(r[4])}}
+  return {ok:true,rows:rows,last:mx}}
 // v1.6: attachments + daily cloud backups are kept in a private Google Drive folder (not in the sheet)
 function fdir(){var P=PropertiesService.getScriptProperties(),id=P.getProperty('FDIR'),f=null;
   if(id){try{f=DriveApp.getFolderById(id)}catch(e){f=null}}
@@ -3761,7 +3835,7 @@ const Portal={is(){try{const q=new URLSearchParams(location.search);return q.has
   $$('[data-sgx]',el).forEach(b=>b.onclick=()=>{Media.set('sigslot'+b.dataset.sgx,'');App.render()});
   const btn=$('#st_save');const orig=btn.onclick;btn.onclick=async()=>{const po=$('#st_po').checked,pu=$('#st_pu').value.trim();
     if(po){if(!Sync.enabled())return toast('Enable cloud sync before enabling the portal','err');if(!/^https:\/\//.test(pu))return toast('Enter a valid https link for the portal page','err')}
-    orig&&orig();const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',sigVerifier:$('#st_sv').checked,showQR:$('#st_qr').checked,rptPrev:$('#st_pv').checked,deltaPct:num($('#st_dp').value)||25,rxPaper:$('#st_rxp').value,portalOn:po,portalUrl:pu,portalApi:po?(Sync.cfg().prov==='sb'?'sb|'+Sync.cfg().url+'|'+Sync.cfg().akey:Sync.cfg().url):(cur.portalApi||'')})}}}
+    orig&&orig();const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',sigVerifier:$('#st_sv').checked,showQR:$('#st_qr').checked,rptPrev:$('#st_pv').checked,deltaPct:num($('#st_dp').value)||25,rxPaper:$('#st_rxp').value,portalOn:po,portalUrl:pu,portalApi:po?portalApiNow():(cur.portalApi||'')})}}}
 
 /* ---------- Menu, dashboard & misc wiring ---------- */
 (()=>{const add=(after,m)=>{const i=MODS.findIndex(x=>x.k===after);MODS.splice(i+1,0,m)};
@@ -6088,13 +6162,121 @@ end $$;
 grant execute on function public.amaz_fput(text,text,text) to anon,authenticated;
 grant execute on function public.amaz_fget(text,text) to anon,authenticated;
 grant execute on function public.amaz_flist(text,text) to anon,authenticated;
-grant execute on function public.amaz_fdel(text,text) to anon,authenticated;`;
+grant execute on function public.amaz_fdel(text,text) to anon,authenticated;
+
+-- v2.14 Serial Pro: online doctor serial (public) + opull for the Local Server
+create table if not exists public.amaz_rl(k text primary key,n int not null default 0,t bigint not null default 0);
+create or replace function public.amaz_sq_rl(p_k text,p_max int,p_win bigint) returns boolean language plpgsql security definer set search_path=public as $$
+declare rn int; rt bigint; nw bigint:=(extract(epoch from clock_timestamp())*1000)::bigint;
+begin
+  select r.n,r.t into rn,rt from amaz_rl r where r.k=p_k; rn:=coalesce(rn,0); rt:=coalesce(rt,0);
+  if nw-rt>p_win then rn:=0; rt:=nw; end if;
+  if rn>=p_max then return false; end if;
+  insert into amaz_rl(k,n,t) values(p_k,rn+1,rt) on conflict (k) do update set n=excluded.n,t=excluded.t;
+  return true;
+end $$;
+revoke all on function public.amaz_sq_rl(text,int,bigint) from public,anon,authenticated;
+create or replace function public.amaz_sq_set() returns jsonb language sql stable security definer set search_path=public as $$
+  select coalesce((select x.j::jsonb from amaz_data x where x.c='settings' and x.id='main' and x.d=0),'{}'::jsonb);
+$$;
+revoke all on function public.amaz_sq_set() from public,anon,authenticated;
+create or replace function public.amaz_sq_num(v text) returns numeric language sql immutable as $$
+  select coalesce(nullif(regexp_replace(coalesce(v,''),'[^0-9.]','','g'),'')::numeric,0);
+$$;
+create or replace function public.amaz_sinfo() returns jsonb language plpgsql security definer set search_path=public as $$
+declare st jsonb; ci jsonb; docs jsonb; cnt jsonb; dn int; lo text; hi text;
+begin
+  if not amaz_sq_rl('SQG',300,60000) then return jsonb_build_object('ok',false,'err','The serial service is busy. Please try again in a minute.'); end if;
+  st:=amaz_sq_set();
+  ci:=jsonb_build_object('name',coalesce(st->>'name',''),'address',coalesce(st->>'address',''),'phone',coalesce(st->>'phone',''),'logo',case when length(coalesce(st->>'logo',''))<60000 then coalesce(st->>'logo','') else '' end);
+  if coalesce(st->>'sqOnline','false')<>'true' then return jsonb_build_object('ok',true,'off',true,'c',ci,'docs','[]'::jsonb); end if;
+  dn:=least(30,greatest(1,round(amaz_sq_num(coalesce(nullif(st->>'sqDays',''),'7')))::int));
+  lo:=to_char((now() at time zone 'utc')::date-1,'YYYY-MM-DD'); hi:=to_char((now() at time zone 'utc')::date+dn+1,'YYYY-MM-DD');
+  select coalesce(jsonb_agg(jsonb_build_object('id',x.id,'name',coalesce(x.j->>'name',''),'degree',coalesce(x.j->>'degree',''),'spec',coalesce(x.j->>'spec',''),'room',coalesce(x.j->>'room',''),
+      'fee',amaz_sq_num(x.j->>'fee'),'fuFee',amaz_sq_num(x.j->>'fuFee'),'rptFee',amaz_sq_num(x.j->>'rptFee'),'days',coalesce(x.j->>'days',''),'time',coalesce(x.j->>'time',''),
+      'onlDays',case when jsonb_typeof(x.j->'onlDays')='array' then x.j->'onlDays' else '[]'::jsonb end,'onlMax',amaz_sq_num(x.j->>'onlMax'),'note',coalesce(x.j->>'onlNote',''),
+      'photo',coalesce((select m.j::jsonb->>'data' from amaz_data m where m.c='media' and m.id='cph_'||x.id and m.d=0),'')) order by x.j->>'name'),'[]'::jsonb) into docs
+    from (select a.id,a.j::jsonb as j from amaz_data a where a.c='consultants' and a.d=0) x
+    where coalesce(x.j->>'onl','false')='true' and coalesce(x.j->>'active','true')<>'false';
+  select coalesce(jsonb_object_agg(q2.cid,q2.dd),'{}'::jsonb) into cnt from (
+    select q.cid,jsonb_object_agg(q.dt,q.n) as dd from (
+      select b.j->>'conId' as cid,b.j->>'date' as dt,count(*) as n from (select a.j::jsonb as j from amaz_data a where a.c='appointments' and a.d=0 and left(a.id,3)='on_') b
+      where b.j->>'date' between lo and hi and coalesce(b.j->>'status','')<>'cancelled' and b.j->>'src'='online' group by 1,2) q group by q.cid) q2;
+  return jsonb_build_object('ok',true,'c',ci,'set',jsonb_build_object('days',dn,'approve',coalesce(st->>'sqApprove','false')='true'),'docs',docs,'cnt',cnt);
+end $$;
+create or replace function public.amaz_sbook(p jsonb) returns jsonb language plpgsql security definer set search_path=public as $$
+declare st jsonb; dc jsonb; ph text; nm text; dt text; cid text; dn int; wd int; lim int; mx int; nph int; non int; mine jsonb; ag jsonb; sx text; ty text; fe numeric; rid text; rec jsonb; tt bigint; nw bigint:=(extract(epoch from clock_timestamp())*1000)::bigint;
+begin
+  if not amaz_sq_rl('SQG',300,60000) then return jsonb_build_object('ok',false,'err','The serial service is busy. Please try again in a minute.'); end if;
+  p:=coalesce(p,'{}'::jsonb);
+  ph:=regexp_replace(coalesce(p->>'phone',''),'[^0-9]','','g'); if left(ph,3)='880' then ph:=substr(ph,3); end if;
+  if length(ph)<8 or length(ph)>13 then return jsonb_build_object('ok',false,'err','Please write a correct mobile number'); end if;
+  nm:=left(btrim(regexp_replace(regexp_replace(coalesce(p->>'name',''),'[<>]','','g'),'[[:space:]]+',' ','g')),60);
+  if length(nm)<2 then return jsonb_build_object('ok',false,'err','Please write the patient name'); end if;
+  dt:=coalesce(p->>'date',''); cid:=coalesce(p->>'conId','');
+  if dt !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then return jsonb_build_object('ok',false,'err','Please choose a date'); end if;
+  begin wd:=extract(dow from dt::date)::int; exception when others then return jsonb_build_object('ok',false,'err','Please choose a date'); end;
+  if not amaz_sq_rl('SQP:'||ph,6,3600000) then return jsonb_build_object('ok',false,'err','Too many bookings from this mobile. Please try again after 1 hour.'); end if;
+  perform pg_advisory_xact_lock(424242);
+  st:=amaz_sq_set();
+  if coalesce(st->>'sqOnline','false')<>'true' then return jsonb_build_object('ok',false,'err','Online serial is closed now. Please call the center.'); end if;
+  dn:=least(30,greatest(1,round(amaz_sq_num(coalesce(nullif(st->>'sqDays',''),'7')))::int));
+  if dt<to_char((now() at time zone 'utc')::date-1,'YYYY-MM-DD') or dt>to_char((now() at time zone 'utc')::date+dn+1,'YYYY-MM-DD') then return jsonb_build_object('ok',false,'err','Please choose a date within the next '||dn||' days'); end if;
+  select x.j::jsonb into dc from amaz_data x where x.c='consultants' and x.id=cid and x.d=0;
+  if dc is null or coalesce(dc->>'onl','false')<>'true' or coalesce(dc->>'active','true')='false' then return jsonb_build_object('ok',false,'err','This doctor is not available for online serial'); end if;
+  if jsonb_typeof(dc->'onlDays')='array' and jsonb_array_length(dc->'onlDays')>0 and not exists(select 1 from jsonb_array_elements_text(dc->'onlDays') e(v) where amaz_sq_num(e.v)=wd) then
+    return jsonb_build_object('ok',false,'err','The doctor does not sit on this day. Please choose another day.'); end if;
+  select coalesce(max(amaz_sq_num(b.j->>'serial')),0)::int into mx from (select a.j::jsonb as j from amaz_data a where a.c='appointments' and a.d=0 and a.j like '%"'||dt||'"%') b where b.j->>'date'=dt and b.j->>'conId'=cid;
+  select b.j into mine from (select a.j::jsonb as j from amaz_data a where a.c='appointments' and a.d=0 and a.j like '%"'||dt||'"%') b where b.j->>'date'=dt and b.j->>'conId'=cid and b.j->>'src'='online' and coalesce(b.j->>'status','')<>'cancelled' and right(regexp_replace(coalesce(b.j->>'phone',''),'[^0-9]','','g'),10)=right(ph,10) limit 1;
+  if mine is not null then return jsonb_build_object('ok',true,'dup',true,'b',jsonb_build_object('id',mine->>'id','serial',mine->'serial','status',mine->>'status','date',mine->>'date','patName',coalesce(mine->>'patName',''),'conId',mine->>'conId')); end if;
+  select count(*) into nph from (select a.j::jsonb as j from amaz_data a where a.c='appointments' and a.d=0 and a.j like '%"'||dt||'"%') b where b.j->>'date'=dt and b.j->>'src'='online' and coalesce(b.j->>'status','')<>'cancelled' and right(regexp_replace(coalesce(b.j->>'phone',''),'[^0-9]','','g'),10)=right(ph,10);
+  lim:=greatest(1,round(amaz_sq_num(coalesce(nullif(st->>'sqLimit',''),'2')))::int);
+  if nph>=lim then return jsonb_build_object('ok',false,'err','This mobile already has '||nph||' serial(s) for this day'); end if;
+  select count(*) into non from (select a.j::jsonb as j from amaz_data a where a.c='appointments' and a.d=0 and a.j like '%"'||dt||'"%') b where b.j->>'date'=dt and b.j->>'conId'=cid and b.j->>'src'='online' and coalesce(b.j->>'status','')<>'cancelled';
+  if amaz_sq_num(dc->>'onlMax')>0 and non>=amaz_sq_num(dc->>'onlMax') then return jsonb_build_object('ok',false,'err','All online serials for this day are booked. Please choose another day.'); end if;
+  ag:=case when coalesce(p->>'age','')~'^[0-9]{1,3}$' and (p->>'age')::int<=130 then to_jsonb((p->>'age')::int) else to_jsonb(''::text) end;
+  sx:=case when p->>'sex' in ('M','F','O') then p->>'sex' else 'M' end;
+  ty:=case when p->>'type' in ('New','Follow-up','Report') then p->>'type' else 'New' end;
+  fe:=amaz_sq_num(case ty when 'Follow-up' then dc->>'fuFee' when 'Report' then dc->>'rptFee' else dc->>'fee' end);
+  rid:='on_'||to_hex(nw)||substr(md5(random()::text||clock_timestamp()::text),1,6);
+  rec:=jsonb_build_object('id',rid,'conId',cid,'date',dt,'serial',mx+1,'type',ty,'patName',nm,'phone',ph,'age',ag,'ageU','Y','sex',sx,'fee',fe,
+    'status',case when coalesce(st->>'sqApprove','false')='true' then 'pending' else 'waiting' end,'src','online','ts',nw,'by','Online booking','note','');
+  select coalesce(c.v::bigint,0) into tt from amaz_cfg c where c.k='TS'; tt:=greatest(coalesce(tt,0)+1,nw);
+  insert into amaz_data(c,id,u,d,ts,j) values('appointments',rid,nw,0,tt,rec::text);
+  insert into amaz_cfg(k,v) values('TS',tt::text) on conflict (k) do update set v=excluded.v;
+  return jsonb_build_object('ok',true,'b',jsonb_build_object('id',rid,'serial',mx+1,'status',rec->>'status','date',dt,'patName',nm,'conId',cid));
+end $$;
+create or replace function public.amaz_sstat(p_id text,p_ph text) returns jsonb language plpgsql security definer set search_path=public as $$
+declare ap jsonb; dc jsonb; q jsonb; cur text; ah int:=0; ph text;
+begin
+  if not amaz_sq_rl('SQG',300,60000) then return jsonb_build_object('ok',false,'err','The serial service is busy. Please try again in a minute.'); end if;
+  select x.j::jsonb into ap from amaz_data x where x.c='appointments' and x.id=coalesce(p_id,'') and x.d=0;
+  ph:=regexp_replace(coalesce(p_ph,''),'[^0-9]','','g');
+  if ap is null or length(ph)<6 or right(regexp_replace(coalesce(ap->>'phone',''),'[^0-9]','','g'),6)<>right(ph,6) then return jsonb_build_object('ok',false,'err','Serial not found'); end if;
+  select x.j::jsonb into dc from amaz_data x where x.c='consultants' and x.id=ap->>'conId' and x.d=0;
+  select x.j::jsonb into q from amaz_data x where x.c='sq' and x.id=(ap->>'date')||'_'||(ap->>'conId') and x.d=0;
+  select b.j->>'serial' into cur from (select a.j::jsonb as j from amaz_data a where a.c='appointments' and a.d=0 and a.j like '%"'||(ap->>'date')||'"%') b where b.j->>'conId'=ap->>'conId' and b.j->>'date'=ap->>'date' and b.j->>'status'='called' order by (b.j->>'id')=coalesce(q->>'curId','') desc limit 1;
+  select count(*) into ah from (select a.j::jsonb as j from amaz_data a where a.c='appointments' and a.d=0 and a.j like '%"'||(ap->>'date')||'"%') b where b.j->>'conId'=ap->>'conId' and b.j->>'date'=ap->>'date' and b.j->>'status'='waiting' and amaz_sq_num(b.j->>'serial')<amaz_sq_num(ap->>'serial');
+  return jsonb_build_object('ok',true,'b',jsonb_build_object('serial',ap->'serial','status',ap->>'status','rej',coalesce(ap->>'rej','false')='true','date',ap->>'date','doctor',coalesce(dc->>'name',''),'room',coalesce(dc->>'room','')),
+    'cur',coalesce(cur,''),'ahead',ah,'brk',coalesce(q->'brk'->>'msg',''));
+end $$;
+create or replace function public.amaz_opull(p_key text,p_since bigint) returns jsonb language plpgsql security definer set search_path=public as $$
+begin
+  if not amaz_auth(p_key) then return jsonb_build_object('ok',false,'err','Secret key mismatch'); end if;
+  return jsonb_build_object('ok',true,
+    'rows',coalesce((select jsonb_agg(jsonb_build_object('c',x.c,'id',x.id,'u',x.u,'d',x.d,'j',x.j) order by x.ts) from amaz_data x where x.c='appointments' and left(x.id,3)='on_' and x.ts>coalesce(p_since,0)),'[]'::jsonb),
+    'last',coalesce((select max(x.ts) from amaz_data x where x.c='appointments' and left(x.id,3)='on_' and x.ts>coalesce(p_since,0)),coalesce(p_since,0)));
+end $$;
+grant execute on function public.amaz_sinfo() to anon,authenticated;
+grant execute on function public.amaz_sbook(jsonb) to anon,authenticated;
+grant execute on function public.amaz_sstat(text,text) to anon,authenticated;
+grant execute on function public.amaz_opull(text,bigint) to anon,authenticated;`;
 /* provider-aware config + call */
 {const _cfg=Sync.cfg.bind(Sync);Sync.cfg=function(){const c=_cfg(),l=Local.get();return {...c,prov:l.prov==='sb'?'sb':'gas',akey:String(l.akey||'').trim()}}}
 Sync.enabled=function(){const c=this.cfg();return c.on&&/^https:\/\//.test(c.url)&&!!c.key&&(c.prov!=='sb'||!!c.akey)};
 {const _call=Sync.call.bind(Sync);Sync.call=async function(body,cfg){const c=cfg||this.cfg();if(c.prov!=='sb')return _call(body,c);
-  const base=c.url.replace(/\/+$/,'').replace(/\/rest\/v1.*$/,'');const fn={ping:'amaz_ping',push:'amaz_push',pull:'amaz_pull',fput:'amaz_fput',fget:'amaz_fget',flist:'amaz_flist',fdel:'amaz_fdel',rekey:'amaz_rekey'}[body.action];if(!fn)throw new Error('Unknown action');
-  const A=body.action;const args=A==='push'?{p_key:c.key,p_rows:body.rows}:A==='pull'?{p_key:c.key,p_since:num(body.since)}:A==='fput'?{p_key:c.key,p_path:body.path,p_data:body.data}:A==='fget'||A==='fdel'?{p_key:c.key,p_path:body.path}:A==='flist'?{p_key:c.key,p_prefix:body.prefix||''}:A==='rekey'?{p_key:c.key,p_new:String(body.newKey||'')}:{p_key:c.key};
+  const base=c.url.replace(/\/+$/,'').replace(/\/rest\/v1.*$/,'');const fn={ping:'amaz_ping',push:'amaz_push',pull:'amaz_pull',fput:'amaz_fput',fget:'amaz_fget',flist:'amaz_flist',fdel:'amaz_fdel',rekey:'amaz_rekey',opull:'amaz_opull'}[body.action];if(!fn)throw new Error('Unknown action');
+  const A=body.action;const args=A==='push'?{p_key:c.key,p_rows:body.rows}:A==='pull'?{p_key:c.key,p_since:num(body.since)}:A==='fput'?{p_key:c.key,p_path:body.path,p_data:body.data}:A==='fget'||A==='fdel'?{p_key:c.key,p_path:body.path}:A==='flist'?{p_key:c.key,p_prefix:body.prefix||''}:A==='rekey'?{p_key:c.key,p_new:String(body.newKey||'')}:A==='opull'?{p_key:c.key,p_since:num(body.since)}:{p_key:c.key};
   const ctl=typeof AbortController!=='undefined'?new AbortController():null;const to=setTimeout(()=>ctl&&ctl.abort(),60000);
   try{const r=await fetch(base+'/rest/v1/rpc/'+fn,{method:'POST',headers:sbHead(c.akey),body:JSON.stringify(args),signal:ctl?ctl.signal:undefined,cache:'no-store'});
     let j=null;try{j=await r.json()}catch(e){}if(!r.ok){const m=j&&(j.message||j.hint||j.error)||'HTTP '+r.status;throw new Error(/amaz_|function|schema/i.test(m)?'Supabase setup not done - run the SQL code first ('+m+')':m)}
@@ -8985,7 +9167,7 @@ CHANGELOG.unshift({v:'2.4.0',d:'2026-11-24',n:[
  'Attachments and daily cloud backups also go to the local server. The online report portal (patients checking reports from home) needs an online cloud and is not available with the local server']});
 CHANGELOG.unshift({v:'2.6.7',d:'2026-11-29',n:['Cleanup: about 1,760 repeated copies of old changelog lines were removed from the software file (the file is 1.73 MB → 1.17 MB, it opens faster). No feature was changed','Offline (installed app): the safe service worker is back — it opens without internet after one online open, and new versions arrive. Upload all GitHub files (index.html, sw.js, manifest.webmanifest, version.json, README.md and the 4 app-icon files)']});
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
-if(typeof window!=='undefined'&&!window.__NO_BOOT__){if(Portal.is())Portal.start();else boot()}
+if(typeof window!=='undefined'&&!window.__NO_BOOT__){if(sqPubIs())setTimeout(sqPubStart,0);else if(Portal.is())Portal.start();else boot()}
 
 
 
@@ -9475,7 +9657,7 @@ CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 (function(){
 const PHC=['phItems','phSup','phPur','phSale','phPay','phTx','phRet'];PHC.forEach(c=>{if(!COLS.includes(c))COLS.push(c)});
 /* ---------- modules from the license (trial = all modules) ---------- */
-const MODK=()=>{const p=License.st&&License.st.p;if(!p)return ['diag','pharm'];if(Array.isArray(p.m)&&p.m.length)return p.m;if(p.p==='pharm')return ['pharm'];if(p.p==='hosp')return ['diag','pharm','hosp'];return ['diag']};
+const MODK=()=>{const p=License.st&&License.st.p;if(!p)return ['diag','pharm','sqtv','sqon'];if(Array.isArray(p.m)&&p.m.length)return p.m;if(p.p==='pharm')return ['pharm'];if(p.p==='hosp')return ['diag','pharm','hosp'];return ['diag']};
 window.hasMod=k=>MODK().includes(k);
 const phTable=R=>{Print._ph=true;try{return Print.table(R)}finally{Print._ph=false}};
 const DIAGK=new Set(['bill','psum','duelist','testwise','balance','cashcol','bills','reqs','shift','appt','rx','lab','delivery','equip','ref','inv','corp','reports','mis','tests','summary','dueremind','qc','billrep','deptp','podocs','trefund','masters','mlist','allmenu']);
@@ -10253,6 +10435,358 @@ async function secRekey(){if(!navigator.onLine)return toast('Internet is needed'
 
 CHANGELOG.unshift({v:'2.12.0',d:'2026-12-07',n:['Security: the online report no longer sends secret settings (SMS gateway key, license key, permissions) or the doctor / media / PO commission of the bill to the patient — server code update needed (Apps Script new deployment version / Supabase SQL)','Security: online report — after 10 wrong mobile numbers a bill is locked for 1 hour (the QR link still works); at most 200 report requests a minute so bots cannot use up the cloud','Security: cloud secret key — 🔑 Generate strong key (32 characters) in Cloud Setup, weak-key warning, and 🔐 Change to a new strong key on Backup and Cloud. With a weak key the server slows down wrong keys and locks for 15 minutes after 300 wrong keys','Security: after a page reload the login is kept only with a secret session mark — writing a user id in the browser tools no longer opens the software without a password']});
 CHANGELOG.unshift({v:'2.12.1',d:'2026-12-07',n:['New premium app icon (medical cross with heartbeat line on a teal-gold badge) for the installed app, phone home screen, iPhone and the browser tab. Upload all GitHub files, including the 4 app-icon files and the new apple-touch-icon.png']});
+
+/* ===================== v2.13.0 — LOCAL SERVER + ONLINE REPORT (Apps Script or Supabase) =====================
+   With the Local Server (LAN) all daily work stays in the office. Only what the online report needs
+   (bills without commission, results, payment amounts, settings without secrets, departments, test names,
+   signatures) is copied to Google Apps Script or Supabase, so the QR "Get your report online" works. */
+if(!COLS.includes('rmcfg'))COLS.push('rmcfg');
+const RM={COL:['settings','departments','tests','users','media','bills','results','payments'],
+  cfg(){const c=DB.get('rmcfg','main')||{};return {on:!!c.on,prov:c.prov==='sb'?'sb':'gas',url:String(c.url||'').trim(),key:String(c.key||''),akey:String(c.akey||'')}},
+  ready(){const c=RM.cfg();return c.on&&/^https:\/\//i.test(c.url)&&c.key.length>=6&&(c.prov!=='sb'||c.akey)},
+  lan(){try{return Sync.cfg().prov==='lan'}catch(e){return false}},
+  st(){return Local.get().rm||{}},stSet(o){Local.set({rm:{...RM.st(),...o}})},
+  pub(c,r){if(c==='settings'){const o={};for(const k in r){if(/^(licKey|perms|permPh|permCB|smsUrl|smsKey|smsSender|smsVia|smsAuto)$/.test(k)||/secret|token|password|apikey|api_key/i.test(k))continue;o[k]=r[k]}return o}
+    if(c==='bills'){const o={...r};['comm','mComm','pComm','discAp','byId','mediaId','poId','editedBy','editedAt','corpId'].forEach(k=>delete o[k]);return o}
+    if(c==='payments')return {id:r.id,billId:r.billId,amount:r.amount,_u:r._u,_d:r._d};
+    if(c==='users')return {id:r.id,name:r.name,sigText:r.sigText||'',role:r.role,_u:r._u,_d:r._d};
+    if(c==='tests')return {id:r.id,code:r.code,name:r.name,sample:r.sample,method:r.method,deptId:r.deptId,rtype:r.rtype,_u:r._u,_d:r._d};return r},
+  want(c,id){if(c==='settings')return id==='main';if(c==='media')return /^(sigslot|sig_)/.test(id);return true},
+  lease(){const me=Local.get().dev||'A';const L=DB.get('rmcfg','lease');const now=Date.now();if(L&&L.dev!==me&&now-num(L.ts)<180000)return false;if(!L||L.dev!==me||now-num(L.ts)>60000)DB.put('rmcfg',{id:'lease',dev:me,ts:now});return true},
+  busy:false,
+  async run(force){if(RM.busy||!RM.lan()||!RM.ready()||!navigator.onLine)return;if(!force&&!RM.lease())return;RM.busy=true;const c=RM.cfg();let sent=0;
+    try{const since=force?0:num(RM.st().u);let maxU=since;const rows=[];
+      for(const col of RM.COL){const D=DB.d[col]||{};for(const id in D){const r=D[id];if(!r||num(r._u)<=since||!RM.want(col,id))continue;const j=JSON.stringify(RM.pub(col,r));if(j.length>45000)continue;rows.push({c:col,id,u:r._u,d:r._d?1:0,j});if(num(r._u)>maxU)maxU=num(r._u)}}
+      for(let i=0;i<rows.length;i+=150){await Sync.call({action:'push',rows:rows.slice(i,i+150)},c);sent+=Math.min(150,rows.length-i)}
+      RM.stSet({u:maxU,at:Date.now(),n:sent,err:''});return sent}
+    catch(e){RM.stSet({err:String(e&&e.message||e),errAt:Date.now()});if(force)throw e}finally{RM.busy=false}}};
+setInterval(()=>{RM.run().catch(()=>{})},60000);setTimeout(()=>{RM.run().catch(()=>{})},15000);
+/* the online-report link uses the report cloud when the Local Server is used */
+function portalApiNow(){const c=Sync.cfg();if(c.prov==='lan'){const m=RM.cfg();return RM.ready()?(m.prov==='sb'?'sb|'+m.url+'|'+m.akey:m.url):''}return c.prov==='sb'?'sb|'+c.url+'|'+c.akey:c.url}
+function rmCard(el){if(!RM.lan()||!Auth.user||Auth.user.role!=='admin'||$('#rm_card',el))return;const c=RM.cfg(),st=RM.st();
+  const d=document.createElement('div');d.className='card';d.id='rm_card';
+  d.innerHTML=`<div class="ch">🌐 Online report with the Local Server<span class="sp"></span>${c.on?(st.err?'<span class="badge" style="background:#fee2e2;color:#b91c1c">⚠ Error</span>':'<span class="badge" style="background:#dcfce7;color:#166534">● On</span>'):'<span class="badge">Off</span>'}</div>
+   <p class="muted" style="margin:0 0 10px;font-size:12.5px">The daily work stays on your Local Server. Only what the online report needs (bill without commission, test results, paid amount, signatures) is copied to the internet, so patients can open their report with the QR code. Accounts, commission, staff, salary and pharmacy never leave the office.</p>
+   <div class="g2"><label class="chk c2"><input type="checkbox" id="rm_on"${c.on?' checked':''}> Send reports to the internet for the online report (QR)</label>
+    ${fld('Online report service',`<select id="rm_pv"><option value="gas"${c.prov==='gas'?' selected':''}>Google Apps Script (Google Sheet)</option><option value="sb"${c.prov==='sb'?' selected':''}>Supabase</option></select>`)}
+    ${fld('<span id="rm_ul">Web app URL (…/exec)</span>',`<input id="rm_u" value="${esc(c.url)}" placeholder="https://script.google.com/macros/s/…/exec">`)}
+    <div class="f" id="rm_aw" style="${c.prov==='sb'?'':'display:none'}"><span>Supabase anon / publishable key</span><input id="rm_a" value="${esc(c.akey)}"></div>
+    ${fld('Secret key for the online report (16+ characters)',`<input id="rm_k" value="${esc(c.key)}" autocomplete="off">`)}</div>
+   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-o btn-s" id="rm_gen">🔑 Generate key</button><button class="btn btn-o btn-s" id="rm_code">📋 Copy server code</button><button class="btn btn-o btn-s" id="rm_test">🔌 Test</button><button class="btn btn-a btn-s" id="rm_save">💾 Save</button>${c.on?'<button class="btn btn-o btn-s" id="rm_all">⇪ Send all reports now</button>':''}</div>
+   <div class="muted" style="font-size:12px;margin-top:8px">${st.at?`Last sent: ${fmtDT(st.at)} (${num(st.n)} record${num(st.n)===1?'':'s'})`:'Nothing sent yet'}${st.err?` · <b style="color:#b91c1c">Last error: ${esc(st.err)}</b>`:''}</div>
+   <div class="muted" style="font-size:12px;margin-top:4px">Use a <b>separate</b> Google Sheet / Supabase project only for the online report. Then Settings → 🔬 Lab & Report → Online Report Portal → tick "enabled" and Save, so the QR is printed.</div>`;
+  el.prepend(d);const pv=$('#rm_pv',d);const tg=()=>{const sb=pv.value==='sb';$('#rm_aw',d).style.display=sb?'':'none';$('#rm_ul',d).textContent=sb?'Supabase Project URL (https://xxxx.supabase.co)':'Web app URL (…/exec)';$('#rm_u',d).placeholder=sb?'https://xxxx.supabase.co':'https://script.google.com/macros/s/…/exec'};pv.onchange=tg;tg();
+  const read=()=>({on:$('#rm_on',d).checked,prov:pv.value,url:$('#rm_u',d).value.trim().replace(/\/+$/,''),key:$('#rm_k',d).value.trim(),akey:$('#rm_a',d).value.trim()});
+  $('#rm_gen',d).onclick=()=>{if($('#rm_k',d).value&&!confirm('Make a new key? Only for a new (empty) Google Sheet / Supabase project.'))return;$('#rm_k',d).value=SECX.rnd(32)};
+  $('#rm_code',d).onclick=async()=>{const t=pv.value==='sb'?SB_SQL:GAS_CODE;try{await navigator.clipboard.writeText(t);toast(pv.value==='sb'?'Supabase SQL copied — paste it in Supabase → SQL Editor → Run':'Apps Script code copied — paste it in Extensions → Apps Script, then Deploy → Web app')}catch(e){toast('Could not copy','err')}};
+  $('#rm_test',d).onclick=async()=>{const v=read();if(!/^https:\/\//.test(v.url))return toast('Enter the https address','err');if(v.key.length<16)return toast('The secret key must be at least 16 characters (press Generate key)','err');if(v.prov==='sb'&&!v.akey)return toast('Enter the Supabase anon key','err');
+    try{await Sync.call({action:'ping'},v);toast('✓ Connected — the online report service works')}catch(e){toast('Could not connect: '+e.message,'err')}};
+  $('#rm_save',d).onclick=async()=>{const v=read();if(v.on){if(!/^https:\/\//.test(v.url))return toast('Enter the https address','err');if(v.key.length<16)return toast('The secret key must be at least 16 characters (press Generate key)','err');if(v.prov==='sb'&&!v.akey)return toast('Enter the Supabase anon key','err');
+      try{await Sync.call({action:'ping'},v)}catch(e){if(!await ask('Could not connect now ('+e.message+'). Save anyway?'))return}}
+    const was=RM.cfg();DB.put('rmcfg',{id:'main',...v});if(was.url!==v.url||was.prov!==v.prov)RM.stSet({u:0});
+    const s=DB.get('settings','main');if(s&&s.portalOn)DB.put('settings',{...s,portalApi:portalApiNow()});log('Online report (Local Server)',v.on?(v.prov==='sb'?'Supabase':'Apps Script')+' on':'off');toast('Saved');App.render();if(v.on)setTimeout(()=>RM.run(true).then(n=>{toast('✓ Online report: '+n+' records sent');App.render()}).catch(e=>{toast('Online report: '+e.message,'err');App.render()}),300)};
+  const all=$('#rm_all',d);if(all)all.onclick=async()=>{all.disabled=true;all.textContent='Sending…';try{const n=await RM.run(true);toast('✓ '+n+' records sent');App.render()}catch(e){toast('Could not send: '+e.message,'err');all.disabled=false;all.textContent='⇪ Send all reports now'}}}
+{const _b=SCREENS.backup.render;SCREENS.backup.render=function(el,...a){const r=_b.call(this,el,...a);try{rmCard(el)}catch(e){console.warn(e)}return r}}
+
+CHANGELOG.unshift({v:'2.13.0',d:'2026-12-13',n:['Local Server + online report: with the Local Server (LAN) the QR "Get your report online" now works too — Backup and Cloud → 🌐 Online report with the Local Server: choose Google Apps Script or Supabase. Only what the report needs is sent (bill without commission, results, paid amount, signatures); accounts, commission, staff, salary and pharmacy stay in the office','Five ways to run: only Apps Script · only Supabase · only Local Server · Local Server + Apps Script (online report) · Local Server + Supabase (online report)','Reports are sent every minute when the internet is on, by one computer at a time; after an internet break they go automatically']});
+/* ===================== v2.14.0 — SERIAL PRO (optional licensed module) =====================
+   Part 1 "TV + Voice": reception calls the next serial, a TV in the waiting room shows who is running /
+   next / absent and says in English "Serial number 26, please come to room 3".
+   Part 2 "Online Serial": patients book a serial from their mobile (auto-confirm or reception approval),
+   the fee is paid at the chamber. Each part can be licensed and switched on separately. */
+if(!COLS.includes('sq'))COLS.push('sq');
+const SQD={sqOn:true,sqVoice:true,sqTpl:'Serial number {n}, please come to room {room}.',sqRepeat:2,sqRate:0.9,sqNames:true,sqArr:false,sqTicker:'',
+  sqOnline:false,sqApprove:false,sqDays:7,sqLimit:2};
+const sqS=()=>({...SQD,...S()});
+const SQ={tvOk:()=>hasMod('serial')||hasMod('sqtv'),onOk:()=>hasMod('serial')||hasMod('sqon'),
+  tv(){return SQ.tvOk()&&sqS().sqOn!==false},on(){return SQ.onOk()&&!!sqS().sqOnline}};
+const SQDAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const sqKey=(d,c)=>d+'_'+c;
+const sqSt=(d,c)=>DB.get('sq',sqKey(d,c))||{id:sqKey(d,c),date:d,conId:c,calls:0};
+const sqDoc=id=>{const c=DB.get('consultants',id);if(c)return c;const d=getAllSerialDoctors().find(x=>x.id===id||x.conId===id);return d||{id,name:'-'}};
+const sqPh=id=>Media.get('cph_'+id)||'';
+const sqList=(d,c)=>DB.all('appointments').filter(a=>a.date===d&&a.conId===c&&a.status!=='cancelled').sort((a,b)=>num(a.serial)-num(b.serial)||num(a.ts)-num(b.ts));
+const sqCallable=a=>a.status==='waiting'&&!(sqS().sqArr&&a.src==='online'&&!a.arrived);
+function sqDocsOn(d){const s=new Set();DB.all('appointments').forEach(a=>{if(a.date===d&&a.status!=='cancelled'&&a.status!=='pending')s.add(a.conId)});return [...s]}
+function sqPutSt(d,c,o){const cur=sqSt(d,c);return DB.put('sq',{...cur,...o,id:sqKey(d,c),date:d,conId:c})}
+function sqFinish(d,c,except){sqList(d,c).filter(a=>a.status==='called'&&a.id!==except).forEach(a=>DB.put('appointments',{...a,status:'seen',seenAt:Date.now()}))}
+function sqCall(id){const a=DB.get('appointments',id);if(!a)return;sqFinish(a.date,a.conId,id);
+  DB.put('appointments',{...a,status:'called',calledAt:Date.now(),arrived:a.arrived||(a.src==='online'?Date.now():a.arrived)});
+  const st=sqSt(a.date,a.conId);sqPutSt(a.date,a.conId,{curId:a.id,cur:a.serial,calls:num(st.calls)+1,callAt:Date.now(),brk:null});
+  log('Serial called',`#${a.serial} ${a.patName}`);sqKick();App.soft()}
+function sqNext(c,d){d=d||today();const n=sqList(d,c).filter(sqCallable)[0];if(!n){sqFinish(d,c);sqPutSt(d,c,{curId:'',cur:''});toast('No more waiting patients for this doctor','warn');sqKick();App.soft();return}sqCall(n.id)}
+function sqAgain(c,d){d=d||today();const st=sqSt(d,c);if(!st.curId)return toast('No serial is running now','warn');sqPutSt(d,c,{calls:num(st.calls)+1,callAt:Date.now()});sqKick();toast('Called again: serial '+st.cur)}
+function sqAbsent(c,d){d=d||today();const st=sqSt(d,c);const a=st.curId&&DB.get('appointments',st.curId);if(!a||a.status!=='called')return toast('No serial is running now','warn');
+  DB.put('appointments',{...a,status:'absent',absentAt:Date.now()});sqPutSt(d,c,{curId:'',cur:''});log('Serial absent',`#${a.serial} ${a.patName}`);sqNext(c,d)}
+async function sqBreak(c,d){d=d||today();const st=sqSt(d,c);if(st.brk){sqPutSt(d,c,{brk:null});toast('Break finished');sqKick();App.soft();return}
+  const m=Modal.open('☕ Doctor break',`${fld('Message on the TV',`<input id="sqb_m" value="The doctor is on a short break. Please wait.">`)}`,{w:'sm',foot:'<button class="btn btn-o" data-close>Cancel</button><button class="btn btn-a" id="sqb_ok">Start break</button>'});
+  $('#sqb_ok',m).onclick=()=>{sqPutSt(d,c,{brk:{msg:$('#sqb_m',m).value.trim().slice(0,120)||'The doctor is on a short break.',at:Date.now()}});Modal.close(m);sqKick();App.soft()}}
+/* push the change quickly so the TV (other computer) sees it within a few seconds */
+let _sqK=0;function sqKick(){sqBcast(true);clearTimeout(_sqK);_sqK=setTimeout(()=>{try{if(Sync.enabled())Sync.run()}catch(e){}},400)}
+const SQON={
+  sqcall:id=>sqCall(id),
+  sqok:id=>{const a=DB.get('appointments',id);if(!a)return;DB.put('appointments',{...a,status:'waiting',okAt:Date.now(),okBy:Auth.user.name});log('Online serial approved',`#${a.serial} ${a.patName}`);App.soft()},
+  sqno:async id=>{const a=DB.get('appointments',id);if(!a)return;if(!await ask(`Reject online serial #${a.serial} (${a.patName})?`,{danger:true,ok:'Reject'}))return;DB.put('appointments',{...a,status:'cancelled',rej:true,rejAt:Date.now(),rejBy:Auth.user.name});log('Online serial rejected',`#${a.serial} ${a.patName}`);App.soft()},
+  sqin:id=>{const a=DB.get('appointments',id);if(!a)return;DB.put('appointments',{...a,arrived:Date.now()});toast(`#${a.serial} ${a.patName} has arrived`);App.soft()}};
+function sqActs(a){let h='';if(a.status==='pending'&&SQ.onOk())return `<button class="ib" data-act="sqok" data-id="${a.id}" style="color:#15803d">✓ Approve</button><button class="ib d" data-act="sqno" data-id="${a.id}">✗ Reject</button>`;
+  if(SQ.tv()){if(['waiting','absent','called'].includes(a.status))h+=`<button class="ib" data-act="sqcall" data-id="${a.id}" title="Call this serial on the TV">📢 Call</button>`;if(a.status==='called')h+=`<button class="ib" data-act="seen" data-id="${a.id}">✓ Seen</button>`}
+  if(a.src==='online'&&!a.arrived&&a.status==='waiting')h+=`<button class="ib" data-act="sqin" data-id="${a.id}" title="Patient has come to the chamber">✔ Arrived</button>`;return h}
+function sqBadge(a){return (a.rej?'<span class="bdg b-cancelled">Rejected</span>':({called:'<span class="bdg" style="background:#16a34a;color:#fff">● Running</span>',absent:'<span class="bdg" style="background:#fee2e2;color:#b91c1c">Absent</span>',pending:'<span class="bdg" style="background:#fef3c7;color:#92400e">Needs approval</span>'}[a.status]||''))+(a.src==='online'?` <span class="bdg" style="background:#e0f2fe;color:#0369a1" title="Booked online${a.arrived?' · arrived':''}">🌐 Online${a.arrived?' ✔':''}</span>`:'')}
+
+/* ---------- Reception control card (Serial List, today) ---------- */
+function sqControl(el,scr){if(!SQ.tv()&&!SQ.onOk())return;const box=$('#ap_box',el);if(!box)return;const td=today();
+  const pend=SQ.onOk()?DB.all('appointments').filter(a=>a.status==='pending'&&a.date>=td):[];
+  let h='';
+  if(pend.length)h+=`<div class="card" style="border-left:4px solid #f59e0b;padding:10px 14px"><div class="row" style="gap:10px;flex-wrap:wrap"><b>🌐 ${pend.length} online serial${pend.length>1?'s':''} waiting for approval</b><span class="sp"></span><button class="btn btn-a btn-s" id="sq_pv">View & approve</button></div></div>`;
+  if(SQ.tv()&&scr.date===td){const ids=sqDocsOn(td).filter(c=>!scr.con||c===scr.con);
+    if(ids.length)h+=`<div class="sqctl">${ids.map(c=>{const d=sqDoc(c),st=sqSt(td,c),L=sqList(td,c),w=L.filter(sqCallable).length,cur=st.curId&&DB.get('appointments',st.curId);
+      return `<div class="sqc${st.brk?' brk':''}"><div class="sqc-h">${sqPh(c)?`<img src="${esc(sqPh(c))}">`:'<span class="sqc-av">👨‍⚕️</span>'}<div><b>${esc(d.name)}</b><small>${d.room?'Room '+esc(d.room)+' · ':''}${w} waiting</small></div></div>
+       <div class="sqc-n"><small>${st.brk?'☕ On break':'Running'}</small><b>${cur&&cur.status==='called'?esc(cur.serial):'—'}</b><span>${cur&&cur.status==='called'?esc(cur.patName):''}</span></div>
+       <div class="sqc-b"><button class="btn btn-a btn-s" data-sq="next" data-c="${esc(c)}">▶ Call next</button><button class="btn btn-o btn-s" data-sq="again" data-c="${esc(c)}" title="Say the running serial again">🔁</button><button class="btn btn-o btn-s" data-sq="abs" data-c="${esc(c)}" title="Running patient is absent — call next">⏭ Absent</button><button class="btn btn-o btn-s" data-sq="brk" data-c="${esc(c)}">${st.brk?'▶ Resume':'☕ Break'}</button></div></div>`}).join('')}</div>`}
+  if(!h)return;const d=document.createElement('div');d.id='sq_ctl';d.innerHTML=h;const tb=$('#ap_tb',el);if(tb&&tb.parentNode===box)box.insertBefore(d,tb);else box.appendChild(d);
+  $$('[data-sq]',d).forEach(b=>b.onclick=()=>{const c=b.dataset.c;({next:sqNext,again:sqAgain,abs:sqAbsent,brk:sqBreak})[b.dataset.sq](c,td)});
+  const pv=$('#sq_pv',d);if(pv)pv.onclick=()=>sqPendDlg()}
+function sqPendDlg(){const td=today();const L=()=>DB.all('appointments').filter(a=>a.status==='pending'&&a.date>=td).sort((a,b)=>a.date.localeCompare(b.date)||num(a.serial)-num(b.serial));
+  const m=Modal.open('🌐 Online serials waiting for approval','<div id="sqp_b"></div>',{w:'lg',foot:'<button class="btn btn-o" data-close>Close</button><button class="btn btn-a" id="sqp_all">✓ Approve all</button>'});
+  const draw=()=>{const r=L();$('#sqp_b',m).innerHTML=r.length?`<table class="tbl"><thead><tr><th>Date</th><th>Doctor</th><th class="c">Serial</th><th>Patient</th><th>Mobile</th><th></th></tr></thead><tbody>${r.map(a=>`<tr><td>${fmtD(a.date)}</td><td>${esc(sqDoc(a.conId).name)}</td><td class="c"><b>${esc(a.serial)}</b></td><td>${esc(a.patName)}<br><small class="muted">${esc(ageStr(a))} ${esc(sexStr(a.sex))}</small></td><td>${esc(a.phone||'')}</td><td class="r"><button class="ib" data-k="ok" data-id="${a.id}" style="color:#15803d">✓ Approve</button><button class="ib d" data-k="no" data-id="${a.id}">✗ Reject</button></td></tr>`).join('')}</tbody></table>`:'<div class="muted" style="padding:14px;text-align:center">Nothing is waiting for approval</div>';
+    $$('[data-k]',m).forEach(b=>b.onclick=async()=>{await SQON[b.dataset.k==='ok'?'sqok':'sqno'](b.dataset.id);draw()})};draw();
+  $('#sqp_all',m).onclick=()=>{const r=L();r.forEach(a=>DB.put('appointments',{...a,status:'waiting',okAt:Date.now(),okBy:Auth.user.name}));if(r.length)log('Online serial approved',r.length+' serials');toast(r.length+' approved');draw();App.soft()}}
+
+/* ---------- TV snapshot (same data for the in-app TV and the 2nd-screen window) ---------- */
+function sqSnap(ids){const td=today(),s=sqS();ids=(ids&&ids.length?ids:sqDocsOn(td)).slice(0,3);
+  return {at:Date.now(),name:s.name,logo:s.logo||'',ticker:s.sqTicker||'',names:s.sqNames!==false,voice:s.sqVoice!==false,tpl:s.sqTpl||SQD.sqTpl,rep:Math.min(3,Math.max(1,num(s.sqRepeat)||2)),rate:num(s.sqRate)||0.9,
+    docs:ids.map(c=>{const d=sqDoc(c),st=sqSt(td,c),L=sqList(td,c),cur=st.curId&&DB.get('appointments',st.curId);const run=cur&&cur.status==='called'?cur:null;
+      return {id:c,name:d.name,degree:d.degree||'',spec:d.spec||'',room:d.room||'',time:d.time||'',photo:sqPh(c),cur:run?{n:run.serial,p:run.patName}:null,calls:num(st.calls),callAt:num(st.callAt),brk:st.brk||null,
+        next:L.filter(a=>a.status==='waiting').slice(0,8).map(a=>({n:a.serial,p:a.patName})),wait:L.filter(a=>a.status==='waiting').length,absent:L.filter(a=>a.status==='absent').map(a=>a.serial).slice(-12),done:L.filter(a=>a.status==='seen').length}})}}
+const SQ_TV_CSS=`#sqtv_c{display:contents}.sqtv{position:fixed;inset:0;z-index:99990;background:linear-gradient(160deg,#061a33,#0b2d55 60%,#0a3d62);color:#fff;font-family:Segoe UI,Roboto,Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+.sqtv *{box-sizing:border-box}.sqtv-top{display:flex;align-items:center;gap:1.2vw;padding:1vh 2vw;background:rgba(0,0,0,.25);border-bottom:2px solid rgba(255,255,255,.08)}
+.sqtv-top img{height:6vh;max-width:12vw;object-fit:contain;background:#fff;border-radius:8px;padding:3px}.sqtv-top b{font-size:3.2vh;letter-spacing:.5px}.sqtv-top .clk{margin-left:auto;text-align:right;font-size:2.4vh;opacity:.9}.sqtv-top .clk b{display:block;font-size:4vh}
+.sqtv-body{flex:1;display:flex;gap:1.2vw;padding:1.4vh 1.4vw;min-height:0}.sqd{flex:1;display:flex;flex-direction:column;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:18px;overflow:hidden;min-width:0;position:relative}
+.sqd-h{display:flex;align-items:center;gap:1.2vw;padding:1.6vh 1.4vw;background:rgba(255,255,255,.08)}.sqd-h img,.sqd-h .av{width:11vh;height:11vh;border-radius:50%;object-fit:cover;border:3px solid #38bdf8;background:#0e3a66;flex:none;display:flex;align-items:center;justify-content:center;font-size:6vh}
+.sqd-h .nm{font-size:3.4vh;font-weight:700;line-height:1.15}.sqd-h .dg{font-size:2vh;opacity:.85;margin-top:.4vh}.sqd-h .rm{margin-left:auto;text-align:center;background:#f59e0b;color:#111;border-radius:12px;padding:.8vh 1.2vw;flex:none}.sqd-h .rm small{display:block;font-size:1.6vh;font-weight:700}.sqd-h .rm b{font-size:4.6vh;line-height:1}
+.sqd-now{display:flex;align-items:center;gap:2vw;padding:2vh 1.6vw;background:linear-gradient(90deg,#15803d,#16a34a);margin:1.4vh 1.2vw;border-radius:16px}.sqd-now small{font-size:2.2vh;font-weight:700;letter-spacing:2px;text-transform:uppercase;opacity:.95}.sqd-now .n{font-size:13vh;font-weight:800;line-height:1;min-width:16vh;text-align:center}.sqd-now .p{font-size:3.4vh;font-weight:600;word-break:break-word}
+.sqd-now.idle{background:rgba(255,255,255,.08)}.sqd-now.flash{animation:sqfl .6s ease-in-out 10}@keyframes sqfl{50%{background:#facc15;color:#111}}
+.sqd-nx{padding:0 1.2vw;flex:1;min-height:0;overflow:hidden}.sqd-nx h4{margin:.4vh 0 1vh;font-size:2.2vh;letter-spacing:2px;text-transform:uppercase;color:#7dd3fc}.sqd-nx .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(19vh,1fr));gap:1vh}
+.sqd-nx .it{background:rgba(255,255,255,.1);border-radius:12px;padding:1vh 1vw;display:flex;align-items:center;gap:1vw;min-width:0}.sqd-nx .it b{font-size:4.6vh;min-width:7vh;text-align:center}.sqd-nx .it span{font-size:2vh;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sqd-nx .it.first{background:#0ea5e9}
+.sqd-ab{padding:1vh 1.2vw 1.4vh;font-size:2.2vh;color:#fecaca}.sqd-ab b{display:inline-block;background:#b91c1c;color:#fff;border-radius:8px;padding:.2vh .8vw;margin:.3vh .3vw;font-size:2.4vh}
+.sqd-ft{display:flex;gap:2vw;padding:1vh 1.2vw;background:rgba(0,0,0,.2);font-size:1.9vh;opacity:.9}.sqd-brk{position:absolute;inset:0;background:rgba(6,26,51,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4vh;font-size:3.6vh;gap:2vh}.sqd-brk b{font-size:8vh}
+.sqtv.n2 .sqd-now .n,.sqtv.n3 .sqd-now .n{font-size:10vh;min-width:12vh}.sqtv.n3 .sqd-h img,.sqtv.n3 .sqd-h .av{width:8vh;height:8vh}.sqtv.n3 .sqd-h .nm{font-size:2.7vh}.sqtv.n3 .sqd-now{flex-direction:column;gap:.6vh;text-align:center}
+.sqtv.n1 .sqd-nx .g{grid-template-columns:repeat(auto-fill,minmax(36vh,1fr))}.sqtv.n1 .sqd-now .n{font-size:18vh;min-width:22vh}.sqtv.n1 .sqd-now .p{font-size:5vh}.sqtv.n1 .sqd-nx .it span{font-size:2.6vh}
+.sqtv-tk{background:#f59e0b;color:#111;font-size:2.8vh;font-weight:600;white-space:nowrap;overflow:hidden;padding:.8vh 0}.sqtv-tk span{display:inline-block;padding-left:100%;animation:sqtk 28s linear infinite}@keyframes sqtk{to{transform:translateX(-100%)}}
+.sqtv-x{position:fixed;top:1vh;right:1vw;z-index:99999;opacity:0;transition:opacity .3s;background:rgba(0,0,0,.6);color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:15px;cursor:pointer}.sqtv:hover .sqtv-x{opacity:1}
+.sqtv-st{position:fixed;inset:0;z-index:99998;background:rgba(3,15,30,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;text-align:center;padding:20px}.sqtv-st button{font-size:22px;padding:16px 34px;border-radius:14px;border:0;background:#16a34a;color:#fff;cursor:pointer;font-weight:700}.sqtv-st select{font-size:15px;padding:6px;border-radius:8px;max-width:90vw}
+.sqtv-empty{flex:1;display:flex;align-items:center;justify-content:center;font-size:4vh;opacity:.8;text-align:center}`;
+function sqTvHtml(S0){const n=S0.docs.length;const d0=new Date();
+  const top=`<div class="sqtv-top">${S0.logo?`<img src="${esc(S0.logo)}">`:''}<b>${esc(S0.name||'')}</b><div class="clk"><b>${d0.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}</b>${d0.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div></div>`;
+  const body=n?S0.docs.map(d=>`<div class="sqd" data-doc="${esc(d.id)}"><div class="sqd-h">${d.photo?`<img src="${esc(d.photo)}">`:'<span class="av">👨‍⚕️</span>'}<div style="min-width:0"><div class="nm">${esc(d.name)}</div><div class="dg">${esc([d.degree,d.spec].filter(Boolean).join(' · '))}</div></div>${d.room?`<div class="rm"><small>ROOM</small><b>${esc(d.room)}</b></div>`:''}</div>
+    <div class="sqd-now${d.cur?'':' idle'}${d.cur&&num(SQV.fl[d.id])>Date.now()?' flash':''}"><div style="text-align:center"><small>Now serving</small><div class="n">${d.cur?esc(d.cur.n):'—'}</div></div><div class="p">${d.cur&&S0.names?esc(d.cur.p):d.cur?'':'Please wait for your serial'}</div></div>
+    <div class="sqd-nx"><h4>Next serials</h4><div class="g">${d.next.length?d.next.map((x,i)=>`<div class="it${i===0?' first':''}"><b>${esc(x.n)}</b>${S0.names?`<span>${esc(x.p)}</span>`:''}</div>`).join(''):'<div style="opacity:.7;font-size:2.2vh">No one is waiting</div>'}</div></div>
+    ${d.absent.length?`<div class="sqd-ab">Absent — please contact the reception: ${d.absent.map(x=>`<b>${esc(x)}</b>`).join('')}</div>`:''}
+    <div class="sqd-ft"><span>⏳ Waiting: <b>${d.wait}</b></span><span>✔ Seen: <b>${d.done}</b></span>${d.time?`<span>🕐 ${esc(d.time)}</span>`:''}</div>
+    ${d.brk?`<div class="sqd-brk"><b>☕</b><div>${esc(d.brk.msg||'The doctor is on a short break.')}</div></div>`:''}</div>`).join(''):'<div class="sqtv-empty">No serial has been called yet today.<br>Please wait — your serial will be shown here.</div>';
+  return `${top}<div class="sqtv-body">${body}</div>${S0.ticker?`<div class="sqtv-tk"><span>${esc(S0.ticker)}</span></div>`:''}`}
+/* voice: chime + English speech, queued */
+const SQV={q:[],busy:false,seen:{},fl:{},ac:null,voice:'',
+  chime(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;this.ac=this.ac||new C();const t=this.ac.currentTime;[[880,0],[660,.32]].forEach(([f,o])=>{const g=this.ac.createGain(),os=this.ac.createOscillator();os.type='sine';os.frequency.value=f;g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(.5,t+o+.03);g.gain.exponentialRampToValueAtTime(.0001,t+o+.6);os.connect(g);g.connect(this.ac.destination);os.start(t+o);os.stop(t+o+.65)})}catch(e){}},
+  text(tpl,d){const n=String(d.cur?d.cur.n:'');let t=String(tpl||SQD.sqTpl);if(!d.room)t=t.replace(/,?\s*please come to room \{room\}\.?/i,', please come in.').replace(/\{room\}/g,'the doctor');
+    return t.replace(/\{n\}/g,n).replace(/\{room\}/g,d.room).replace(/\{doctor\}/g,d.name||'').replace(/\{name\}/g,d.cur?d.cur.p:'')},
+  pick(){const vs=window.speechSynthesis?speechSynthesis.getVoices():[];if(!vs.length)return null;const want=localStorage.getItem('amazdiag_tvvoice')||'';return vs.find(v=>v.name===want)||vs.find(v=>/en[-_]IN/i.test(v.lang))||vs.find(v=>/en[-_]GB/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null},
+  say(text,rep,rate){return new Promise(res=>{if(!window.speechSynthesis)return res();let i=0;const one=()=>{if(i++>=rep)return res();const u=new SpeechSynthesisUtterance(text);const v=this.pick();if(v)u.voice=v;u.lang=v?v.lang:'en-US';u.rate=rate||0.9;u.onend=()=>setTimeout(one,700);u.onerror=()=>setTimeout(one,300);speechSynthesis.speak(u)};one();setTimeout(res,25000)})},
+  push(snap){for(const d of snap.docs){const k=d.id,old=this.seen[k];this.seen[k]=d.calls;if(old===undefined)continue;if(d.calls>old&&d.cur&&Date.now()-d.callAt<180000){this.q.push({d,snap});this.fl[k]=Date.now()+6500}}this.run()},
+  async run(){if(this.busy)return;this.busy=true;try{while(this.q.length){const {d,snap}=this.q.shift();this.chime();await new Promise(r=>setTimeout(r,1100));if(snap.voice)await this.say(this.text(snap.tpl,d),snap.rep,snap.rate)}}finally{this.busy=false}}};
+function sqTvPaint(host,wrap,snap){SQV.push(snap);wrap.className='sqtv n'+Math.max(1,snap.docs.length);const h=sqTvHtml(snap);if(host._h!==h){host.innerHTML=h;host._h=h}}
+function sqTvStartScr(host,go){const st=document.createElement('div');st.className='sqtv-st';
+  st.innerHTML=`<div style="font-size:30px;font-weight:700">📺 Serial TV Display</div><div style="opacity:.85;max-width:560px">Press Start once so the TV can play the call sound and voice.</div><select id="sqv_v"><option value="">Voice: automatic (English)</option></select><button id="sqv_go">▶ Start</button>`;
+  host.appendChild(st);const sel=st.querySelector('#sqv_v');const fill=()=>{const vs=window.speechSynthesis?speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)):[];const cur=localStorage.getItem('amazdiag_tvvoice')||'';sel.innerHTML='<option value="">Voice: automatic (English)</option>'+vs.map(v=>`<option${v.name===cur?' selected':''}>${esc(v.name)}</option>`).join('')};fill();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=fill;
+  sel.onchange=()=>{try{localStorage.setItem('amazdiag_tvvoice',sel.value)}catch(e){}};
+  st.querySelector('#sqv_go').onclick=()=>{SQV.chime();try{if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}st.remove();go&&go()}}
+let _sqWake=null;async function sqWake(){try{if(navigator.wakeLock&&!_sqWake){_sqWake=await navigator.wakeLock.request('screen');_sqWake.addEventListener('release',()=>{_sqWake=null})}}catch(e){}}
+/* in-app TV (a separate TV computer signed in to the software, or this computer) */
+function sqTvOpen(ids){if(!SQ.tvOk())return toast('Serial TV is not in your license','err');if($('#sqtv'))return;
+  const w=document.createElement('div');w.id='sqtv';w.className='sqtv'+(ids&&ids.length>1?' n'+Math.min(3,ids.length):'');w.innerHTML=`<style>${SQ_TV_CSS}</style><div id="sqtv_c"></div><button class="sqtv-x" id="sqtv_x">✕ Exit TV</button>`;document.body.appendChild(w);
+  const draw=()=>{try{sqTvPaint($('#sqtv_c',w),w,sqSnap(ids))}catch(e){console.warn(e)}};
+  SQV.seen={};draw();const iv=setInterval(draw,1500);
+  const fast=/script\.google/.test(String(Local.get().url||''))?9000:5000;const sy=setInterval(()=>{try{idleTouch&&localStorage.setItem(IDLE_K,String(Date.now()));if(Sync.enabled()&&Sync.state!=='sync'&&navigator.onLine!==false)Sync.run()}catch(e){}},fast);
+  sqWake();const vis=()=>{if(!document.hidden)sqWake()};document.addEventListener('visibilitychange',vis);
+  const key=e=>{if(e.key==='Escape'&&$('#sqtv'))close()};
+  const close=async()=>{if(typeof reauth==='function'&&!await reauth('exit the TV display'))return;clearInterval(iv);clearInterval(sy);document.removeEventListener('keydown',key,true);document.removeEventListener('visibilitychange',vis);try{_sqWake&&_sqWake.release()}catch(e){}try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}w.remove();App.soft()};
+  $('#sqtv_x',w).onclick=close;document.addEventListener('keydown',key,true);sqTvStartScr(w)}
+/* 2nd screen (TV on HDMI of the reception computer): a small window that only shows, data comes from this window */
+let _sqCh=null,_sqHi=0,_sqLast=0,_sqWant=[];
+function sqChan(){if(_sqCh||!window.BroadcastChannel)return _sqCh;try{_sqCh=new BroadcastChannel('amaz_sq_tv');_sqCh.onmessage=e=>{if(e.data&&e.data.t==='hi'){_sqHi=Date.now();_sqWant=Array.isArray(e.data.d)?e.data.d.map(String).slice(0,3):[];sqBcast(true)}}}catch(e){_sqCh=null}return _sqCh}
+function sqBcast(now){if(!Auth.user||!_sqCh||Date.now()-_sqHi>12000)return;if(!now&&Date.now()-_sqLast<1200)return;_sqLast=Date.now();try{_sqCh.postMessage({t:'snap',snap:sqSnap(_sqWant)})}catch(e){}}
+if(!sqPubIs()){setInterval(()=>{try{if(SQ.tvOk())sqBcast(false)}catch(e){}},1500);setTimeout(()=>{try{if(SQ.tvOk())sqChan()}catch(e){}},1500)}
+function sqTvPopOpen(ids){if(!SQ.tvOk())return toast('Serial TV is not in your license','err');sqChan();const u=location.href.replace(/[?#].*$/,'')+'?sqtv=1'+(ids&&ids.length?'&d='+encodeURIComponent(ids.join(',')):'');
+  const w=window.open(u,'amaz_sqtv','popup,width=1280,height=720');if(!w)return toast('The browser blocked the window — allow pop-ups for this site','err');toast('Drag the new window to the TV screen, then press Start (it goes full screen)')}
+function sqTvPop(){const q=new URLSearchParams(location.search);const want=(q.get('d')||'').split(',').filter(Boolean);document.title='Serial TV';
+  document.body.innerHTML=`<style>${SQ_TV_CSS}</style><div id="sqtv" class="sqtv"><div id="sqtv_c"><div class="sqtv-empty">Waiting for the main software window…<br><small style="font-size:2.4vh">Keep the software open and signed in on this computer.</small></div></div></div>`;
+  const w=$('#sqtv');let ch=null;try{ch=new BroadcastChannel('amaz_sq_tv')}catch(e){$('#sqtv_c').innerHTML='<div class="sqtv-empty">This browser cannot show the 2nd-screen TV. Please use Chrome or Edge.</div>';return}
+  let last=0;const host=$('#sqtv_c');ch.onmessage=e=>{if(!e.data||e.data.t!=='snap')return;last=Date.now();const s=e.data.snap;if(want.length)s.docs=s.docs.filter(d=>want.includes(d.id));try{sqTvPaint(host,w,s)}catch(x){console.warn(x)}};
+  const hi=()=>{try{ch.postMessage({t:'hi',d:want})}catch(e){}};hi();setInterval(hi,4000);
+  setInterval(()=>{if(last&&Date.now()-last>15000){host._h='';host.innerHTML='<div class="sqtv-empty">Connection to the main software window was lost…<br><small style="font-size:2.4vh">Open the software on this computer again.</small></div>'}},5000);
+  sqWake();sqTvStartScr(w)}
+
+/* ---------- Setup tab: TV & Online Serial ---------- */
+function sqBookUrl(){const s=S();const api=typeof portalApiNow==='function'?portalApiNow():'';const qs=portalQS(api);let base=String(s.portalUrl||'').replace(/[?#].*$/,'');if(!base&&/^https:/.test(location.href))base=location.href.replace(/[?#].*$/,'');return base&&qs?base+'?serial=1&'+qs:''}
+function sqSetup(box){const s=sqS(),tvL=SQ.tvOk(),onL=SQ.onOk();
+  if(!tvL&&!onL){box.innerHTML=`<div class="card" style="max-width:820px"><div class="ch">⭐ Serial Pro — optional module</div><p>Make your chamber modern like big hospitals:</p>
+    <ul style="line-height:1.9"><li>📺 <b>TV display</b> in the waiting room — running serial, next serials, absent list, doctor photo &amp; room</li><li>🔊 <b>Voice call in English</b> — "Serial number 26, please come to room 3"</li><li>▶ One-click <b>Call next / Call again / Absent / Break</b> from the reception</li><li>📱 <b>Online serial from mobile</b> — patients book from home, auto-confirm or reception approval; the fee is paid at the chamber</li><li>📍 Patients see the <b>live running serial</b> on their phone</li></ul>
+    <p class="muted">This module is not in your license. Please contact <b>AMAZ ERP Solution</b> to activate it (TV + Voice and Online Serial can be taken separately).</p></div>`;return}
+  const docs=DB.all('consultants').filter(c=>c.active!==false).sort((a,b)=>String(a.name).localeCompare(b.name));const url=sqBookUrl();const lan=typeof RM!=='undefined'&&RM.lan();const cloudOk=lan?RM.ready():Sync.enabled();
+  box.innerHTML=`<div class="g2" style="align-items:start">
+   ${tvL?`<div class="card"><div class="ch">📺 TV display &amp; voice call</div>
+     <label class="chk"><input type="checkbox" id="sq_on"${s.sqOn!==false?' checked':''}> Use the serial calling system (Call next on the Serial List)</label>
+     <label class="chk"><input type="checkbox" id="sq_vo"${s.sqVoice!==false?' checked':''}> Voice call on the TV (English)</label>
+     <label class="chk"><input type="checkbox" id="sq_nm"${s.sqNames!==false?' checked':''}> Show patient names on the TV</label>
+     <label class="chk"><input type="checkbox" id="sq_ar"${s.sqArr?' checked':''}> Call online-booked patients only after "✔ Arrived"</label>
+     ${fld('Voice sentence — {n} = serial, {room} = room, {doctor} = doctor name',`<input id="sq_tp" value="${esc(s.sqTpl||SQD.sqTpl)}">`)}
+     <div class="g2">${fld('Say it',`<select id="sq_rp">${opts([['1','1 time'],['2','2 times'],['3','3 times']],String(s.sqRepeat||2))}</select>`)}${fld('Voice speed',`<select id="sq_rt">${opts([['0.8','Slow'],['0.9','Normal'],['1','Fast']],String(s.sqRate||0.9))}</select>`)}</div>
+     ${fld('Running text at the bottom of the TV',`<input id="sq_tk" value="${esc(s.sqTicker||'')}" placeholder="e.g. Welcome to ${esc(s.name)} · Hotline ${esc(s.phone||'')}">`)}
+     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-a btn-s" id="sq_tv">📺 Open TV here (full screen)</button><button class="btn btn-o btn-s" id="sq_tv2">🖥 TV on 2nd screen (HDMI)</button><button class="btn btn-o btn-s" id="sq_vt">🔊 Test voice</button></div>
+     <div class="muted" style="font-size:12px;margin-top:8px;line-height:1.6"><b>Two ways to run the TV:</b><br>① TV connected by HDMI to the reception computer → "TV on 2nd screen".<br>② A separate computer / TV-box with Chrome → sign in to this software there with a user and press "Open TV here". It updates every few seconds through Cloud Sync or the Local Server.</div></div>`:''}
+   ${onL?`<div class="card"><div class="ch">📱 Online serial booking</div>
+     <label class="chk"><input type="checkbox" id="sq_ol"${s.sqOnline?' checked':''}> Patients can book a serial online</label>
+     ${fld('When a patient books',`<select id="sq_ap">${opts([['0','Confirm automatically'],['1','Reception approves first']],s.sqApprove?'1':'0')}</select>`)}
+     <div class="g2">${fld('Booking allowed for the next',`<select id="sq_dy">${opts([1,2,3,5,7,10,15,30].map(x=>[String(x),x+' day'+(x>1?'s':'')]),String(s.sqDays||7))}</select>`)}${fld('Max serials per mobile per day',`<select id="sq_lm">${opts([1,2,3,5].map(x=>[String(x),String(x)]),String(s.sqLimit||2))}</select>`)}</div>
+     <div class="muted" style="font-size:12px">The doctor fee is paid at the chamber. Only the doctors with "Online" ticked below are shown.</div>
+     <div style="margin-top:10px;padding:10px;border-radius:10px;background:${url&&cloudOk?'#f0fdf4':'#fff7ed'};font-size:12.5px;line-height:1.6">${url&&cloudOk?`<b>Booking link:</b><br><a href="${esc(url)}" target="_blank" style="word-break:break-all">${esc(url)}</a>`:`⚠ <b>Needed for online booking:</b><br>${cloudOk?'':lan?'• Local Server users: Backup &amp; Cloud → "Online report with the Local Server" must be on (Apps Script or Supabase).<br>':'• Cloud Sync (Google Apps Script or Supabase) must be on.<br>'}${String(S().portalUrl||'')||/^https:/.test(location.href)?'':'• Settings → Lab &amp; Report → Online Report Portal → "Web address of this software" (your GitHub Pages link).<br>'}`}
+      <br>• One time: update the server code (Apps Script → paste and <b>Deploy → New version</b>; Supabase → paste in SQL Editor → Run).</div>
+     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">${url?'<button class="btn btn-o btn-s" id="sq_cp">📋 Copy link</button><button class="btn btn-o btn-s" id="sq_po">🖨 Print QR poster</button><button class="btn btn-o btn-s" id="sq_op">↗ Open booking page</button>':''}<button class="btn btn-o btn-s" id="sq_code">📋 Copy server code</button></div></div>`:''}</div>
+   <div class="card"><div class="ch">👨‍⚕️ Doctors — photo, room${onL?', online booking':''}<span class="sp"></span><button class="btn btn-a btn-s" id="sq_save">💾 Save settings</button></div>
+    ${docs.length?`<table class="tbl"><thead><tr><th style="width:56px"></th><th>Doctor</th><th>Room</th><th>Chamber time</th>${onL?'<th>Online</th><th>Days</th><th class="c">Max / day</th>':''}<th></th></tr></thead><tbody>${docs.map(c=>`<tr><td>${sqPh(c.id)?`<img src="${esc(sqPh(c.id))}" style="width:42px;height:42px;border-radius:50%;object-fit:cover">`:'<span style="font-size:26px">👨‍⚕️</span>'}</td><td><b>${esc(c.name)}</b><br><small class="muted">${esc(c.degree||'')}</small></td><td>${esc(c.room||'—')}</td><td>${esc([c.days,c.time].filter(Boolean).join(' · ')||'—')}</td>${onL?`<td>${c.onl?'<span class="bdg b-verified">On</span>':'<span class="bdg">Off</span>'}</td><td>${c.onl?esc((Array.isArray(c.onlDays)&&c.onlDays.length?c.onlDays.map(x=>SQDAY[x]).join(', '):'Every day')):''}</td><td class="c">${c.onl?(num(c.onlMax)||'No limit'):''}</td>`:''}<td class="r"><button class="ib" data-sqd="${esc(c.id)}">Edit</button></td></tr>`).join('')}</tbody></table>`:'<div class="muted" style="padding:10px">No doctor yet — add doctors in the "Consultants / Doctors" tab.</div>'}</div>`;
+  $$('[data-sqd]',box).forEach(b=>b.onclick=()=>sqDocForm(b.dataset.sqd));
+  const g=id=>$('#'+id,box);
+  g('sq_save').onclick=()=>{const v={};if(tvL)Object.assign(v,{sqOn:g('sq_on').checked,sqVoice:g('sq_vo').checked,sqNames:g('sq_nm').checked,sqArr:g('sq_ar').checked,sqTpl:g('sq_tp').value.trim()||SQD.sqTpl,sqRepeat:num(g('sq_rp').value)||2,sqRate:num(g('sq_rt').value)||0.9,sqTicker:g('sq_tk').value.trim()});
+    if(onL)Object.assign(v,{sqOnline:g('sq_ol').checked,sqApprove:g('sq_ap').value==='1',sqDays:num(g('sq_dy').value)||7,sqLimit:num(g('sq_lm').value)||2});
+    const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',...v});log('Serial Pro settings','saved');toast('Saved');App.render()};
+  if(tvL){g('sq_tv').onclick=()=>sqTvPick(false);g('sq_tv2').onclick=()=>sqTvPick(true);g('sq_vt').onclick=()=>{SQV.chime();setTimeout(()=>SQV.say(SQV.text(g('sq_tp').value,{cur:{n:26,p:'Test'},room:'3',name:'Doctor'}),1,num(g('sq_rt').value)||0.9),1000)}}
+  if(onL){const cp=g('sq_cp');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(url);toast('Link copied — share it on Facebook / WhatsApp')}catch(e){toast('Could not copy','err')}};const op=g('sq_op');if(op)op.onclick=()=>window.open(url,'_blank');const po=g('sq_po');if(po)po.onclick=()=>sqPoster(url);
+    g('sq_code').onclick=async()=>{let sb=false;try{sb=lan?RM.cfg().prov==='sb':Sync.cfg().prov==='sb'}catch(e){}try{await navigator.clipboard.writeText(sb?SB_SQL:GAS_CODE);toast(sb?'Supabase SQL copied — Supabase → SQL Editor → paste → Run':'Apps Script code copied — paste it in Extensions → Apps Script → Save → Deploy → Manage deployments → Edit → New version')}catch(e){toast('Could not copy','err')}}}}
+function sqTvPick(pop){const td=today();const on=sqDocsOn(td);const all=DB.all('consultants').filter(c=>c.active!==false).sort((a,b)=>(on.includes(b.id)-on.includes(a.id))||String(a.name).localeCompare(b.name));
+  const saved=(Local.get().sqtvDocs||[]).filter(x=>all.some(c=>c.id===x));
+  const m=Modal.open('📺 Which doctors on this TV?',`<p class="muted" style="margin-top:0">Choose 1 to 3 doctors. Nothing chosen = doctors who have serials today (up to 3).</p><div style="max-height:50vh;overflow:auto">${all.map(c=>`<label class="chk"><input type="checkbox" value="${esc(c.id)}"${saved.includes(c.id)?' checked':''}> ${esc(c.name)}${on.includes(c.id)?' <small class="muted">(serials today)</small>':''}</label>`).join('')||'<div class="muted">No doctor</div>'}</div>`,{w:'sm',foot:'<button class="btn btn-o" data-close>Cancel</button><button class="btn btn-a" id="sqk_ok">Open TV</button>'});
+  $('#sqk_ok',m).onclick=()=>{const ids=$$('input[type=checkbox]:checked',m).map(x=>x.value).slice(0,3);Local.set({sqtvDocs:ids});Modal.close(m);pop?sqTvPopOpen(ids):sqTvOpen(ids)}}
+function sqDocForm(id){const c=DB.get('consultants',id);if(!c)return;const onL=SQ.onOk();let ph=sqPh(id);const days=Array.isArray(c.onlDays)?c.onlDays.map(Number):[];
+  const m=Modal.open('Doctor — TV & online serial: '+c.name,`<div class="row" style="gap:14px;align-items:center;margin-bottom:10px"><div id="sqf_pp">${ph?`<img src="${esc(ph)}" style="width:72px;height:72px;border-radius:50%;object-fit:cover">`:'<span style="font-size:52px">👨‍⚕️</span>'}</div><div><label class="btn btn-o btn-s" style="cursor:pointer">📷 Photo<input type="file" id="sqf_ph" accept="image/*" style="display:none"></label> <button class="btn btn-o btn-s" id="sqf_px">Remove</button><div class="muted" style="font-size:12px;margin-top:4px">Shown on the TV and the online booking page</div></div></div>
+   <div class="g2">${fld('Room no.',`<input id="sqf_rm" value="${esc(c.room||'')}" placeholder="e.g. 3">`)}${fld('Chamber days',`<input id="sqf_dy" value="${esc(c.days||'')}" placeholder="e.g. Sat-Thu">`)}${fld('Chamber time',`<input id="sqf_tm" value="${esc(c.time||'')}" placeholder="e.g. 5:00 PM - 9:00 PM">`)}</div>
+   ${onL?`<div class="card" style="margin:12px 0 0;background:#f8fafc"><label class="chk"><input type="checkbox" id="sqf_on"${c.onl?' checked':''}> <b>Online serial booking for this doctor</b></label>
+    <div style="margin:6px 0"><span class="muted" style="font-size:12.5px">Online booking days (none ticked = every day):</span><div class="row" style="gap:10px;flex-wrap:wrap;margin-top:4px">${[6,0,1,2,3,4,5].map(i=>`<label class="chk" style="margin:0"><input type="checkbox" class="sqf_d" value="${i}"${days.includes(i)?' checked':''}> ${SQDAY[i]}</label>`).join('')}</div></div>
+    <div class="g2">${fld('Max online serials per day (0 = no limit)',`<input id="sqf_mx" type="number" min="0" value="${num(c.onlMax)}">`)}${fld('Note for patients (optional)',`<input id="sqf_nt" value="${esc(c.onlNote||'')}" placeholder="e.g. Please come 15 minutes early">`)}</div></div>`:''}`,{foot:'<button class="btn btn-o" data-close>Cancel</button><button class="btn btn-a" id="sqf_ok">Save</button>'});
+  $('#sqf_ph',m).onchange=async e=>{const f=e.target.files[0];if(!f)return;try{ph=await resizeImage(f,180);$('#sqf_pp',m).innerHTML=`<img src="${esc(ph)}" style="width:72px;height:72px;border-radius:50%;object-fit:cover">`}catch(x){toast(x.message||'Could not read the picture','err')}};
+  $('#sqf_px',m).onclick=()=>{ph='';$('#sqf_pp',m).innerHTML='<span style="font-size:52px">👨‍⚕️</span>'};
+  $('#sqf_ok',m).onclick=()=>{const o={...DB.get('consultants',id),room:$('#sqf_rm',m).value.trim(),days:$('#sqf_dy',m).value.trim(),time:$('#sqf_tm',m).value.trim()};
+    if(onL)Object.assign(o,{onl:$('#sqf_on',m).checked,onlDays:$$('.sqf_d:checked',m).map(x=>num(x.value)),onlMax:Math.max(0,num($('#sqf_mx',m).value)),onlNote:$('#sqf_nt',m).value.trim().slice(0,150)});
+    DB.put('consultants',o);if(ph!==sqPh(id))Media.set('cph_'+id,ph);log('Doctor TV / online setup',o.name);Modal.close(m);toast('Saved');App.render()}}
+function sqPoster(url){const s=S();const docs=DB.all('consultants').filter(c=>c.active!==false&&c.onl);
+  const body=`<div style="font-family:Arial,sans-serif;text-align:center;padding:14mm 10mm;border:3px solid #0b2545;border-radius:8mm;min-height:250mm;box-sizing:border-box">
+   ${s.logo?`<img src="${esc(s.logo)}" style="max-height:26mm;max-width:80mm">`:''}<div style="font-size:26pt;font-weight:bold;color:#0b2545;margin-top:4mm">${esc(s.name)}</div><div style="font-size:12pt">${esc(s.address||'')}</div>
+   <div style="font-size:34pt;font-weight:bold;margin:12mm 0 2mm;color:#0f766e">Book Your Doctor Serial Online</div><div style="font-size:15pt;margin-bottom:8mm">Scan the QR code with your mobile camera — no app needed</div>
+   <div style="display:inline-block;padding:5mm;border:2px solid #0b2545;border-radius:5mm">${QR.svg(url,300)}</div>
+   <div style="font-size:14pt;margin-top:8mm;line-height:1.7">① Scan the QR &nbsp; ② Choose doctor &amp; date &nbsp; ③ Get your serial number<br><b>The doctor fee is paid at the chamber.</b></div>
+   ${docs.length?`<div style="margin-top:8mm;font-size:12pt;text-align:left;display:inline-block">${docs.slice(0,8).map(c=>`<div>• <b>${esc(c.name)}</b>${c.spec?' — '+esc(c.spec):''}${c.time?' · '+esc(c.time):''}</div>`).join('')}</div>`:''}
+   ${s.phone?`<div style="font-size:14pt;margin-top:8mm">Hotline: <b>${esc(s.phone)}</b></div>`:''}</div>`;
+  Print.go(body,{title:'Online Serial QR Poster',page:'A4'})}
+/* ---------- wire into the Doctor Serial screen ---------- */
+{const _r=SCREENS.appt.render;SCREENS.appt.render=function(el,p){const T=[['list','Serial List'],['con','Consultants / Doctors'],['sq','📺 TV & Online Serial']];
+  if(this.tab==='sq'){el.innerHTML=tabsHtml('sq',T)+'<div id="ap_box"></div>';wireTabs(el,this);try{sqSetup($('#ap_box',el))}catch(e){console.error(e)}return}
+  const r=_r.call(this,el,p);try{const tb=$('.tabs',el);if(tb&&!$('[data-tab="sq"]',tb)){const a=document.createElement('a');a.dataset.tab='sq';a.textContent='📺 TV & Online Serial';a.onclick=()=>{this.tab='sq';App.render()};tb.appendChild(a)}
+    if(this.tab==='list'){sqControl(el,this);if(SQ.tv()){const nb=$('#ap_new',el);if(nb&&!$('#ap_tvb',el))nb.insertAdjacentHTML('beforebegin','<button class="btn btn-o" id="ap_tvb" title="Open the waiting-room TV display">📺 TV</button> ');const tvb=$('#ap_tvb',el);if(tvb)tvb.onclick=()=>sqTvPick(false)}}}catch(e){console.error(e)}return r}}
+{const st=document.createElement('style');st.textContent=`.sqctl{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:14px}.sqc{background:var(--card,#fff);border:1px solid var(--line,#e2e8f0);border-radius:14px;padding:12px;box-shadow:0 2px 8px rgba(15,23,42,.05)}.sqc.brk{border-color:#f59e0b;background:#fffbeb}
+.sqc-h{display:flex;gap:10px;align-items:center}.sqc-h img,.sqc-av{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;font-size:24px;background:#e0f2fe}.sqc-h b{display:block}.sqc-h small{color:var(--muted,#64748b)}
+.sqc-n{display:flex;align-items:baseline;gap:10px;margin:8px 0;padding:8px 12px;border-radius:10px;background:#ecfdf5}.sqc-n small{font-size:12px;color:#047857;font-weight:600;text-transform:uppercase}.sqc-n b{font-size:30px;color:#065f46}.sqc-n span{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sqc-b{display:flex;gap:6px;flex-wrap:wrap}`;document.head.appendChild(st)}
+
+/* ---------- PUBLIC PAGES (no sign-in): ?serial=1 online booking · ?sqtv=1 2nd-screen TV ---------- */
+function sqPubIs(){try{const q=new URLSearchParams(location.search);return q.get('serial')==='1'||q.get('sqtv')==='1'}catch(e){return false}}
+function sqPubStart(){const q=new URLSearchParams(location.search);if(q.get('sqtv')==='1')return sqTvPop();return sqBook()}
+async function sqApi(action,args){const q=new URLSearchParams(location.search);const sb=q.get('p')==='sb'&&q.get('s')&&q.get('k');let r;
+  if(sb){const fn={sinfo:'amaz_sinfo',sbook:'amaz_sbook',sstat:'amaz_sstat'}[action];const body=action==='sinfo'?{}:action==='sbook'?{p:args}:{p_id:String(args.id||''),p_ph:String(args.ph||'')};
+    r=await fetch('https://'+q.get('s')+'.supabase.co/rest/v1/rpc/'+fn,{method:'POST',headers:sbHead(q.get('k')),body:JSON.stringify(body),cache:'no-store'})}
+  else{const s=q.get('s');if(!s)throw new Error('This booking link is not complete');r=await fetch('https://script.google.com/macros/s/'+s+'/exec',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...args}),redirect:'follow'})}
+  let j=null;try{j=await r.json()}catch(e){}if(!j)throw new Error('The booking service did not answer. Please try again.');if(!j.ok)throw new Error(j.err||j.message||'Something went wrong');return j}
+const SQB_CSS=`body{margin:0;background:#eef3f8;font-family:Segoe UI,Roboto,Arial,sans-serif;color:#0f172a}.sqp{max-width:640px;margin:0 auto;padding:0 0 40px}.sqp *{box-sizing:border-box}
+.sqp-hd{background:linear-gradient(135deg,#0b2545,#13315c 60%,#0e7490);color:#fff;padding:20px 18px 26px;border-radius:0 0 22px 22px;display:flex;gap:12px;align-items:center}.sqp-hd img{width:54px;height:54px;object-fit:contain;background:#fff;border-radius:12px;padding:4px}.sqp-hd b{font-size:19px;display:block}.sqp-hd small{opacity:.85}
+.sqp-c{background:#fff;margin:14px 12px 0;border-radius:16px;padding:16px;box-shadow:0 4px 16px rgba(15,23,42,.06)}.sqp-c h2{margin:0 0 10px;font-size:17px;color:#0b2545}.sqp-steps{display:flex;gap:6px;margin:14px 12px 0}.sqp-steps span{flex:1;height:5px;border-radius:5px;background:#cbd5e1}.sqp-steps span.on{background:#0e7490}
+.sqp-doc{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid #e2e8f0;border-radius:14px;margin-bottom:10px;cursor:pointer}.sqp-doc:active{background:#f0f9ff}.sqp-doc img,.sqp-doc .av{width:62px;height:62px;border-radius:50%;object-fit:cover;flex:none;background:#e0f2fe;display:flex;align-items:center;justify-content:center;font-size:32px}
+.sqp-doc b{font-size:15.5px}.sqp-doc small{display:block;color:#475569;font-size:12.5px;margin-top:2px}.sqp-doc .fee{color:#0e7490;font-weight:700;font-size:13px;margin-top:3px}.sqp-doc .go{margin-left:auto;color:#0e7490;font-size:22px}
+.sqp-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}.sqp-days button{border:1.5px solid #cbd5e1;background:#fff;border-radius:12px;padding:10px 4px;font-size:13px;cursor:pointer;color:#0f172a}.sqp-days button b{display:block;font-size:18px}.sqp-days button.on{border-color:#0e7490;background:#0e7490;color:#fff}.sqp-days button:disabled{opacity:.45;cursor:not-allowed}
+.sqp label{display:block;font-size:13px;font-weight:600;color:#334155;margin:10px 0 4px}.sqp input,.sqp select{width:100%;padding:12px;border:1.5px solid #cbd5e1;border-radius:12px;font-size:16px;background:#fff}.sqp input:focus{outline:0;border-color:#0e7490}
+.sqp-btn{display:block;width:100%;margin-top:16px;padding:14px;border:0;border-radius:14px;background:#0e7490;color:#fff;font-size:17px;font-weight:700;cursor:pointer}.sqp-btn.o{background:#fff;color:#0e7490;border:1.5px solid #0e7490}.sqp-btn:disabled{opacity:.6}
+.sqp-err{background:#fef2f2;color:#b91c1c;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}.sqp-ok{text-align:center}.sqp-ok .n{font-size:68px;font-weight:800;color:#0e7490;line-height:1}.sqp-tag{display:inline-block;padding:4px 12px;border-radius:20px;font-weight:700;font-size:13px}
+.sqp-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #e2e8f0;font-size:14px}.sqp-row span{color:#64748b}.sqp-live{display:flex;gap:10px;margin-top:12px}.sqp-live div{flex:1;background:#f1f5f9;border-radius:14px;padding:12px;text-align:center}.sqp-live b{display:block;font-size:34px;color:#0b2545}.sqp-live small{color:#475569}
+.sqp-ft{text-align:center;color:#94a3b8;font-size:12px;margin-top:22px}.sqp-back{background:none;border:0;color:#0e7490;font-weight:600;font-size:14px;cursor:pointer;padding:0;margin-bottom:8px}`;
+function sqMy(){try{return JSON.parse(localStorage.getItem('amaz_sq_my')||'[]')||[]}catch(e){return []}}
+function sqMySave(L){try{localStorage.setItem('amaz_sq_my',JSON.stringify(L.slice(0,10)))}catch(e){}}
+function sqLocalDate(o){const d=new Date();d.setDate(d.getDate()+(o||0));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function sqFmtDate(s){try{return new Date(s+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}catch(e){return s}}
+function sqBook(){document.title='Online Doctor Serial';const tag=document.querySelector('meta[name=viewport]');if(!tag){const m=document.createElement('meta');m.name='viewport';m.content='width=device-width,initial-scale=1';document.head.appendChild(m)}
+  document.body.innerHTML=`<style>${SQB_CSS}</style><div class="sqp" id="sqp"><div class="sqp-hd"><div style="font-size:34px">🩺</div><div><b>Online Doctor Serial</b><small>Loading…</small></div></div><div class="sqp-c">Please wait…</div></div>`;
+  const W=$('#sqp');const st={info:null,doc:null,date:'',step:1};const myKey=location.search.replace(/[?&](serial|v)=[^&]*/g,'');
+  const head=()=>{const c=st.info&&st.info.c||{};return `<div class="sqp-hd">${c.logo?`<img src="${esc(c.logo)}">`:'<div style="font-size:34px">🩺</div>'}<div><b>${esc(c.name||'Online Doctor Serial')}</b><small>${esc(c.address||'')}${c.phone?' · '+esc(c.phone):''}</small></div></div>`};
+  const steps=n=>`<div class="sqp-steps">${[1,2,3].map(i=>`<span class="${i<=n?'on':''}"></span>`).join('')}</div>`;
+  const foot='<div class="sqp-ft">Online serial · Powered by AMAZ ERP Solution</div>';
+  const mine=()=>sqMy().filter(x=>x.k===myKey);
+  const draw=()=>{const I=st.info;if(!I)return;
+    if(st.step===1){const ds=I.docs||[];W.innerHTML=head()+steps(1)+`${mine().length?`<div class="sqp-c" style="padding:12px 16px"><button class="sqp-btn o" id="sqp_my" style="margin:0">📋 My serials (${mine().length})</button></div>`:''}<div class="sqp-c"><h2>1. Choose your doctor</h2>${ds.length?ds.map((d,i)=>`<div class="sqp-doc" data-i="${i}">${d.photo?`<img src="${esc(d.photo)}">`:'<span class="av">👨‍⚕️</span>'}<div style="min-width:0"><b>${esc(d.name)}</b><small>${esc([d.degree,d.spec].filter(Boolean).join(' · '))}</small><small>${esc([d.days,d.time].filter(Boolean).join(' · '))}${d.room?' · Room '+esc(d.room):''}</small>${num(d.fee)?`<div class="fee">Fee Tk ${esc(d.fee)} — pay at the chamber</div>`:''}</div><span class="go">›</span></div>`).join(''):'<div style="color:#64748b">Online serial is not open for any doctor now. Please call the center.</div>'}</div>`+foot;
+      $$('.sqp-doc',W).forEach(x=>x.onclick=()=>{st.doc=ds[+x.dataset.i];st.date='';st.step=2;draw();scrollTo(0,0)});const my=$('#sqp_my',W);if(my)my.onclick=()=>{st.step=9;draw()};return}
+    if(st.step===2){const d=st.doc,days=[];const lim=Math.max(1,num(I.set&&I.set.days)||7);for(let i=0;i<=lim;i++){const ds=sqLocalDate(i);const wd=new Date(ds+'T00:00:00').getDay();const okDay=!(Array.isArray(d.onlDays)&&d.onlDays.length)||d.onlDays.map(Number).includes(wd);const used=num((I.cnt&&I.cnt[d.id]&&I.cnt[d.id][ds])||0);const full=num(d.onlMax)>0&&used>=num(d.onlMax);days.push({ds,wd,okDay,full})}
+      W.innerHTML=head()+steps(2)+`<div class="sqp-c"><button class="sqp-back" id="sqp_bk">‹ Change doctor</button><div class="sqp-doc" style="cursor:default">${d.photo?`<img src="${esc(d.photo)}">`:'<span class="av">👨‍⚕️</span>'}<div><b>${esc(d.name)}</b><small>${esc([d.degree,d.spec].filter(Boolean).join(' · '))}</small></div></div>${d.note?`<div style="background:#f0f9ff;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:10px">ℹ ${esc(d.note)}</div>`:''}<h2>2. Choose a date</h2><div class="sqp-days">${days.map(x=>`<button data-d="${x.ds}"${!x.okDay||x.full?' disabled':''} class="${st.date===x.ds?'on':''}">${SQDAY[x.wd]}<b>${+x.ds.slice(8)}</b>${x.full?'Full':!x.okDay?'Off':new Date(x.ds+'T00:00:00').toLocaleDateString('en-GB',{month:'short'})}</button>`).join('')}</div></div>`+foot;
+      $('#sqp_bk',W).onclick=()=>{st.step=1;draw()};$$('.sqp-days button',W).forEach(b=>b.onclick=()=>{st.date=b.dataset.d;st.step=3;draw();scrollTo(0,0)});return}
+    if(st.step===3){const d=st.doc;const types=[['New','New patient'+(num(d.fee)?' — Tk '+d.fee:'')],['Follow-up','Follow-up'+(num(d.fuFee)?' — Tk '+d.fuFee:'')],['Report','Report show'+(num(d.rptFee)?' — Tk '+d.rptFee:'')]];let pv={};try{pv=JSON.parse(localStorage.getItem('amaz_sq_pat')||'{}')||{}}catch(e){}
+      W.innerHTML=head()+steps(3)+`<div class="sqp-c"><button class="sqp-back" id="sqp_bk">‹ Change date</button><div style="font-size:14px;margin-bottom:6px"><b>${esc(d.name)}</b><br>${esc(sqFmtDate(st.date))}</div><h2>3. Patient details</h2>
+        <label>Patient name *</label><input id="sqp_n" maxlength="60" value="${esc(pv.n||'')}" autocomplete="name"><div style="display:flex;gap:10px"><div style="flex:1"><label>Age (years)</label><input id="sqp_a" type="number" inputmode="numeric" min="0" max="130" value="${esc(pv.a||'')}"></div><div style="flex:1"><label>Sex</label><select id="sqp_s">${[['M','Male'],['F','Female'],['O','Other']].map(([v,t])=>`<option value="${v}"${pv.s===v?' selected':''}>${t}</option>`).join('')}</select></div></div>
+        <label>Mobile number *</label><input id="sqp_m" type="tel" inputmode="tel" maxlength="14" placeholder="01XXXXXXXXX" value="${esc(pv.m||'')}" autocomplete="tel"><label>Visit type</label><select id="sqp_t">${types.map(([v,t])=>`<option value="${v}">${esc(t)}</option>`).join('')}</select>
+        <div id="sqp_e"></div><button class="sqp-btn" id="sqp_go">✔ Confirm serial</button><div style="font-size:12.5px;color:#64748b;text-align:center;margin-top:10px">No payment now — the doctor fee is paid at the chamber.</div></div>`+foot;
+      $('#sqp_bk',W).onclick=()=>{st.step=2;draw()};
+      $('#sqp_go',W).onclick=async()=>{const e=$('#sqp_e',W);e.innerHTML='';const n=$('#sqp_n',W).value.trim(),a=$('#sqp_a',W).value.trim(),s=$('#sqp_s',W).value;let m=$('#sqp_m',W).value.replace(/[^\d]/g,'');if(m.startsWith('880'))m=m.slice(2);
+        if(n.length<2)return e.innerHTML='<div class="sqp-err">Please write the patient name</div>';if(!/^01\d{9}$/.test(m)&&!(m.length>=8&&m.length<=13))return e.innerHTML='<div class="sqp-err">Please write a correct mobile number (01XXXXXXXXX)</div>';if(a&&(num(a)<0||num(a)>130))return e.innerHTML='<div class="sqp-err">Please check the age</div>';
+        const b=$('#sqp_go',W);b.disabled=true;b.textContent='Please wait…';
+        try{const j=await sqApi('sbook',{conId:d.id,date:st.date,name:n,age:a,sex:s,phone:m,type:$('#sqp_t',W).value});try{localStorage.setItem('amaz_sq_pat',JSON.stringify({n,a,s,m}))}catch(x){}
+          const L=sqMy().filter(x=>x.id!==j.b.id);L.unshift({k:myKey,id:j.b.id,ph:m,serial:j.b.serial,date:j.b.date,doc:d.name});sqMySave(L);st.res=j;st.step=4;draw();scrollTo(0,0)}
+        catch(x){e.innerHTML=`<div class="sqp-err">${esc(x.message)}</div>`;b.disabled=false;b.textContent='✔ Confirm serial'}};return}
+    if(st.step===4){const j=st.res,b=j.b,d=st.doc||{};const pend=b.status==='pending';
+      W.innerHTML=head()+`<div class="sqp-c sqp-ok"><div style="font-size:44px">${pend?'⏳':'✅'}</div><h2 style="margin:4px 0">${j.dup?'You already have this serial':pend?'Booking received':'Your serial is confirmed'}</h2><div style="color:#475569;font-size:14px">Your serial number</div><div class="n">${esc(b.serial)}</div>
+        <div class="sqp-tag" style="margin-top:8px;background:${pend?'#fef3c7;color:#92400e':'#dcfce7;color:#166534'}">${pend?'Waiting for confirmation from the center':'Confirmed'}</div>
+        <div style="text-align:left;margin-top:14px"><div class="sqp-row"><span>Doctor</span><b>${esc(d.name||b.doc||'')}</b></div><div class="sqp-row"><span>Date</span><b>${esc(sqFmtDate(b.date))}</b></div>${d.time?`<div class="sqp-row"><span>Time</span><b>${esc(d.time)}</b></div>`:''}${d.room?`<div class="sqp-row"><span>Room</span><b>${esc(d.room)}</b></div>`:''}<div class="sqp-row"><span>Patient</span><b>${esc(b.patName||'')}</b></div></div>
+        <div style="font-size:13px;color:#475569;margin-top:12px">Please take a screenshot. Show this serial at the reception. The fee is paid at the chamber.</div>
+        <button class="sqp-btn" id="sqp_lv">📍 See live running serial</button><button class="sqp-btn o" id="sqp_nw">+ Book another serial</button></div>`+foot;
+      $('#sqp_lv',W).onclick=()=>{st.live={id:b.id,ph:sqMy().find(x=>x.id===b.id)?.ph||''};st.step=5;draw()};$('#sqp_nw',W).onclick=()=>{st.step=1;draw()};return}
+    if(st.step===5){W.innerHTML=head()+`<div class="sqp-c"><button class="sqp-back" id="sqp_bk">‹ Back</button><div id="sqp_lvb">Loading…</div></div>`+foot;$('#sqp_bk',W).onclick=()=>{clearInterval(st.liv);st.step=mine().length?9:1;draw()};
+      const load=async()=>{if(st.step!==5)return clearInterval(st.liv);const box=$('#sqp_lvb',W);if(!box)return;try{const j=await sqApi('sstat',st.live);const b=j.b;
+        const SM={pending:['⏳ Waiting for confirmation from the center','#fef3c7','#92400e'],waiting:['✅ Confirmed — please come on time','#dcfce7','#166534'],called:['🔔 It is your turn now! Please go'+(b.room?' to room '+b.room:' in'),'#16a34a','#fff'],seen:['✔ Your visit is complete','#e2e8f0','#334155'],absent:['⚠ You were called but not present — please talk to the reception','#fee2e2','#b91c1c'],cancelled:[b.rej?'✗ This booking was not accepted — please call the center':'✗ This serial has been cancelled','#fee2e2','#b91c1c']};const sm=SM[b.status]||SM.waiting;
+        box.innerHTML=`<h2>${esc(b.doctor||'')}</h2><div style="color:#475569;font-size:14px">${esc(sqFmtDate(b.date))}${b.room?' · Room '+esc(b.room):''}</div><div class="sqp-tag" style="margin-top:10px;background:${sm[1]};color:${sm[2]}">${esc(sm[0])}</div>
+          ${j.brk?`<div style="margin-top:10px;background:#fffbeb;border-radius:10px;padding:8px 10px;font-size:13.5px">☕ ${esc(j.brk)}</div>`:''}
+          <div class="sqp-live"><div><small>Now running</small><b>${j.cur?esc(j.cur):'—'}</b></div><div style="background:#e0f2fe"><small>Your serial</small><b>${esc(b.serial)}</b></div><div><small>Before you</small><b>${['waiting','pending'].includes(b.status)?num(j.ahead):'—'}</b></div></div>
+          <div style="font-size:12px;color:#94a3b8;text-align:center;margin-top:10px">Updates every 30 seconds · ${new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}</div>`}catch(x){box.innerHTML=`<div class="sqp-err">${esc(x.message)}</div>`}};
+      load();clearInterval(st.liv);st.liv=setInterval(load,30000);return}
+    if(st.step===9){const L=mine();W.innerHTML=head()+`<div class="sqp-c"><button class="sqp-back" id="sqp_bk">‹ Back</button><h2>My serials</h2>${L.map((x,i)=>`<div class="sqp-doc" data-i="${i}"><span class="av" style="font-size:22px;font-weight:800;color:#0e7490">${esc(x.serial)}</span><div><b>${esc(x.doc||'')}</b><small>${esc(sqFmtDate(x.date))}</small></div><span class="go">›</span></div>`).join('')||'<div style="color:#64748b">No serial</div>'}</div>`+foot;
+      $('#sqp_bk',W).onclick=()=>{st.step=1;draw()};$$('.sqp-doc',W).forEach(x=>x.onclick=()=>{const it=L[+x.dataset.i];st.live={id:it.id,ph:it.ph};st.step=5;draw()})}};
+  (async()=>{try{st.info=await sqApi('sinfo',{});const c=st.info.c||{};if(c.name)document.title='Doctor Serial — '+c.name;if(st.info.off){W.innerHTML=head()+`<div class="sqp-c">Online serial is closed now. Please call the center${c.phone?' at <b>'+esc(c.phone)+'</b>':''}.</div>`+foot;if(mine().length){st.step=9;draw()}return}draw()}
+    catch(e){W.innerHTML=head()+`<div class="sqp-c"><div class="sqp-err">${esc(e.message)}</div><button class="sqp-btn o" onclick="location.reload()">Try again</button></div>`+foot}})()}
+
+/* ---------- Local Server: online booking through the report cloud ---------- */
+if(typeof RM!=='undefined'){RM.COL.push('consultants','appointments','sq');
+  {const _w=RM.want;RM.want=(c,id)=>c==='media'?/^(sigslot|sig_|cph_)/.test(id):_w(c,id)}
+  {const _p=RM.pub;RM.pub=(c,r)=>{if(c==='consultants'){const o={};['id','name','degree','spec','room','fee','fuFee','rptFee','days','time','active','onl','onlDays','onlMax','onlNote','_u','_d'].forEach(k=>{if(r[k]!==undefined)o[k]=r[k]});return o}
+    if(c==='appointments'){const o={};['id','conId','date','serial','status','src','rej','ts','_u','_d'].forEach(k=>{if(r[k]!==undefined)o[k]=r[k]});if(r.src==='online'){o.patName=r.patName;o.phone=r.phone}return o}return _p(c,r)}}
+  {const _run=RM.run;RM.run=async function(force){const r=await _run.call(RM,force);try{if(RM.lan()&&RM.ready()&&navigator.onLine&&SQ.onOk()&&sqS().sqOnline&&!RM.busy&&(force||RM.lease()))await sqOpull()}catch(e){console.warn('online serial pull',e)}return r}}}
+async function sqOpull(){const c=RM.cfg();const j=await Sync.call({action:'opull',since:num(RM.st().pu)},c);let n=0;
+  for(const row of j.rows||[]){if(row.c!=='appointments'||!String(row.id).startsWith('on_')||row.d)continue;if(DB.get('appointments',row.id))continue;let rec;try{rec=JSON.parse(row.j)}catch(e){continue}delete rec._u;DB.put('appointments',{...rec,id:row.id});n++}
+  RM.stSet({pu:num(j.last)||num(RM.st().pu)});if(n){toast(`🌐 ${n} new online serial${n>1?'s':''}`);App.soft()}return n}
+/* a new online serial that arrives by Cloud Sync: tell the reception */
+{const _o=App.onRemote.bind(App);let seen=null;App.onRemote=function(ch){try{if(ch.has('appointments')&&Auth.user&&(SQ.onOk())){const ids=DB.all('appointments').filter(a=>a.src==='online'&&a.date>=today()).map(a=>a.id);if(seen){const nw=ids.filter(x=>!seen.has(x));if(nw.length){const p=nw.filter(x=>(DB.get('appointments',x)||{}).status==='pending').length;toast(`🌐 ${nw.length} new online serial${nw.length>1?'s':''}${p?' — '+p+' need approval':''}`)}}seen=new Set(ids)}}catch(e){}return _o(ch)}}
+
+CHANGELOG.unshift({v:'2.14.0',d:'2026-12-13',n:['⭐ Serial Pro (optional module): Doctor Serial → new tab "📺 TV & Online Serial". TV + Voice and Online Serial can be licensed and switched on separately',
+ 'TV display for the waiting room: doctor photo, name, degree and room, big "Now serving" number, next serials, absent list, break message and running text at the bottom (1 to 3 doctors on one TV)',
+ 'Voice call in English with a chime: "Serial number 26, please come to room 3" — sentence, repeat count and speed can be changed',
+ 'Reception buttons on the Serial List: ▶ Call next · 🔁 Call again · ⏭ Absent (calls the next) · ☕ Break / Resume, and 📢 Call on any row',
+ 'TV on the 2nd screen (HDMI) of the reception computer, or on a separate computer / TV-box signed in to the software (updates in a few seconds by Cloud Sync or the Local Server)',
+ 'Online serial from mobile: patients choose doctor and date, get the serial number at once and can see the live running serial. Fee is paid at the chamber',
+ 'Online booking: confirm automatically or reception approves first (✓ Approve / ✗ Reject); days ahead, max serials per mobile, max online serials per doctor per day, doctor online days',
+ 'Booking link, copy button and printable QR poster (English). Works with Apps Script, Supabase, and with the Local Server through the online report cloud',
+ 'Update needed once: copy the new server code (Apps Script → Deploy → New version, or Supabase SQL → Run)']});
+/* v2.14.1 — copy buttons also work when the software is opened from the Local Server (http://192.168.x.x) */
+try{if(!(navigator.clipboard&&navigator.clipboard.writeText)){Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:t=>new Promise((res,rej)=>{const ta=document.createElement('textarea');ta.value=String(t);ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';(document.body||document.documentElement).appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();ok?res():rej(new Error('Copy is blocked by the browser'))})}})}}catch(e){}
+CHANGELOG.unshift({v:'2.14.1',d:'2026-12-13',n:['Copy buttons (server code, booking link, keys) now work when the software is opened from the Local Server address (http://192.168.x.x:8787) — before, the browser blocked copying there']});
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>
