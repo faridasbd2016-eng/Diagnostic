@@ -11045,9 +11045,8 @@ CHANGELOG.unshift({v:'2.16.0',d:'2026-12-13',n:['New report "My Transaction" (Ma
 CHANGELOG.unshift({v:'2.16.1',d:'2026-12-13',n:['Print: the center name (Bangla and English) is fitted again after the fonts finish loading and just before printing, so the name is never cut on small papers like Envelope C5 or A5']});
 /* ===================== v2.16.2 — New Bill: bold labels, darker boxes, fits small monitors ===================== */
 {const css=`<style id="bf4_css">.bfc .nb .f>span{font-weight:700!important;color:#0f172a!important}.bfc .nb .tot .tr2>span{font-weight:700}.bfc .tx2 .tr2>span{font-weight:700!important;color:#1e293b!important}
-.bfc input:not([type=checkbox]):not([type=radio]),.bfc select{border:1.5px solid #7b8ba1!important;color:#0f172a}.bfc input::placeholder{color:#94a3b8}
-.bfc input:not([type=checkbox]):not([type=radio]):focus,.bfc select:focus{border-color:#0f766e!important;box-shadow:0 0 0 3px rgba(15,118,110,.2)!important;outline:none}
-.bfc .nb .tot .bx{border:1.5px solid #94a3b8!important}.bfc .nb .tot .tr2:has(#bf_dp){display:flex!important;align-items:center;gap:6px}.bfc .nb .tot .tr2:has(#bf_dp)>span{flex:0 0 auto}.bfc .nb .tot .tr2:has(#bf_dp)>div{flex:1 1 auto;min-width:0}.bfc .nb .tot #bf_dp,.bfc .nb .tot #bf_da{flex:1 1 0;min-width:0;width:auto!important;box-sizing:border-box}.bfc .items{border:1.5px solid #94a3b8;border-radius:8px}
+.bfc input:not([type=checkbox]):not([type=radio]):focus,.bfc select:focus{border:2px solid #0f766e!important;box-shadow:0 0 0 3px rgba(15,118,110,.35)!important;outline:none}
+.bfc .nb .tot .tr2:has(#bf_dp){display:flex!important;align-items:center;gap:6px}.bfc .nb .tot .tr2:has(#bf_dp)>span{flex:0 0 auto}.bfc .nb .tot .tr2:has(#bf_dp)>div{flex:1 1 auto;min-width:0}.bfc .nb .tot #bf_dp,.bfc .nb .tot #bf_da{flex:1 1 0;min-width:0;width:auto!important;box-sizing:border-box}
 @media(min-width:861px) and (max-width:1100px){.bfc .nb{grid-template-columns:minmax(0,1fr) 270px!important;gap:10px!important}.bfc .nb .frm.bf3{gap:5px 8px!important}.bfc .tx2 .tr2>span{font-size:11.5px!important}}
 @media(max-height:820px){#nav.rbody{flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}#nav.rbody>a{flex:0 0 auto}}</style>`;
   if(!document.getElementById('bf4_css'))document.head.insertAdjacentHTML('beforeend',css)}
@@ -11060,7 +11059,57 @@ BillForm.fit=function(){const st=this.st;if(!st||!st.el||!st.el.isConnected)retu
   if(want>=MIN||!card){setH(Math.max(150,Math.floor(want)));return}
   let z=1;setH(MIN);for(let n=0;n<8&&sc.scrollHeight>sc.clientHeight+1;n++){z=+(z-0.04).toFixed(2);if(z<0.7){z=0.7;card.style.zoom=z;break}card.style.zoom=z}
   const room=sc.clientHeight-sc.scrollHeight;if(room>2)setH(MIN+Math.floor(room/z)-2)};
-CHANGELOG.unshift({v:'2.16.2',d:'2026-12-13',n:['New Bill: field names (Name, Age, Gender, Delivery …) are bold and the input boxes have a darker border, so it is clear where to type','New Bill on small monitors: the totals stay on the right side down to 860 px wide, the menu stays on one line on short screens, and when the screen is too short the bill form is scaled down a little - the Save buttons always stay on screen and only the test list scrolls']});
+CHANGELOG.unshift({v:'2.16.2',d:'2026-12-13',n:['New Bill: field names (Name, Age, Gender, Delivery …) are bold, and the box you are typing in has a dark, clear highlight','New Bill on small monitors: the totals stay on the right side down to 860 px wide, the menu stays on one line on short screens, and when the screen is too short the bill form is scaled down a little - the Save buttons always stay on screen and only the test list scrolls']});
+CHANGELOG.unshift({v:'2.16.3',d:'2026-12-13',n:['New Bill: the box borders are back to normal; only the box you are typing in gets a dark, clear highlight']});
+/* ===================== v2.17.0 — every box takes only what belongs there (whole software) ===================== */
+Object.assign(DEF_SET,{phoneReq:true});
+const VIN={
+  MOB:['bf_phone','pf_p','pe_ph','rq_ph','ap_p','po_m','cn_p','cn_ph','sf_p','uf_m','rr_p','cf_p','sqp_m'],   /* a person's mobile: 11 digits, starts with 01 */
+  TEL:['co_ph','su_p','sp_p','eq_vp','ho_p'],                                                                 /* mobile or land phone (starts with 0, 9-11 digits) */
+  DIG:['tx_m'],MULTI:['sm_to'],
+  NM:['bf_name','pf_n','pe_n','rq_n','ap_n','cn_n','sf_n','cf_n','uf_n','co_p','su_r','qc_by','ho_n','sqp_n','tx_n'], /* person names: letters only */
+  AGE:{bf_ay:[150,3],bf_am:[11,2],bf_ad:[31,2],sqp_a:[130,3]},ALNUM:['ce_pp'],
+  t:0,say(m){const n=Date.now();if(n-this.t<1500)return;this.t=n;toast(m,'warn')},
+  kind(id){return this.MOB.includes(id)?'mob':this.TEL.includes(id)?'tel':''},
+  ph(v){let d=String(v||'').replace(/\D/g,'');if(d.startsWith('880')&&d.length>=12)d=d.slice(2);return d.slice(0,11)},
+  ok(v,k='mob'){v=String(v||'');return /^01[3-9]\d{8}$/.test(v)||(k==='tel'&&/^0\d{8,10}$/.test(v))},
+  emOk(v){return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v||'').trim())},
+  hint(e,msg){e.classList.toggle('vbad',!!msg);let h=e.parentElement&&e.parentElement.querySelector(':scope>.vhint');if(msg){if(!h){h=document.createElement('div');h.className='vhint';e.insertAdjacentElement('afterend',h)}h.textContent=msg}else if(h)h.remove()},
+  why(e){const v=e.value;if(v==='')return '';const k=this.kind(e.id);
+    if(k){if(this.ok(v,k))return '';if(k==='mob')return v.length<11?`${v.length}/11 digits — ${11-v.length} more needed`:(v.startsWith('01')?'Not a valid mobile number':'Mobile number must start with 01');return 'Phone must start with 0 (mobile 11 digits, land phone 9-11 digits)'}
+    if(e.type==='email'||e.id==='wz_e')return this.emOk(v)?'':'Not a valid e-mail (example: name@gmail.com)';return ''},
+  mark(e){const m=this.why(e);this.hint(e,m);return !m}};
+document.head.insertAdjacentHTML('beforeend',`<style id="vin_css">input.vbad{border-color:#dc2626!important;box-shadow:0 0 0 3px rgba(220,38,38,.18)!important}.vhint{color:#dc2626;font-size:11px;font-weight:600;margin-top:2px;line-height:1.2}</style>`);
+document.addEventListener('input',e=>{const t=e.target;if(!t||t.tagName!=='INPUT')return;const id=t.id||'';
+  if(VIN.kind(id)){const v=t.value,c=VIN.ph(v);if(c!==v){const raw=v.replace(/\D/g,'');t.value=c;VIN.say(raw.length>11?'Phone: only 11 digits':'Phone: only numbers (0-9)')}if(t.classList.contains('vbad')||t.value.length>=11)VIN.mark(t);return}
+  if(VIN.DIG.includes(id)){const c=t.value.replace(/\D/g,'').slice(0,11);if(c!==t.value){t.value=c;VIN.say('Mobile: only numbers (0-9)')}return}
+  if(VIN.MULTI.includes(id)){const c=t.value.replace(/[^\d,\s+]/g,'');if(c!==t.value){t.value=c;VIN.say('Only mobile numbers, separated by comma')}return}
+  if(VIN.NM.includes(id)){const v=t.value,c=v.replace(/[^\p{L}\p{M}\s.'\-()&/,]/gu,'');if(c!==v){t.value=c;VIN.say('Name: letters only - no numbers or symbols')}return}
+  if(VIN.ALNUM.includes(id)){const c=t.value.replace(/[^A-Za-z0-9]/g,'');if(c!==t.value){t.value=c;VIN.say('Only letters and numbers')}return}
+  if(VIN.AGE[id]){const [mx,len]=VIN.AGE[id];let v=t.value;let c=String(v).replace(/\D/g,'').slice(0,len);if(c!==''&&+c>mx){c=String(mx);VIN.say(`Maximum ${mx} here`)}if(c!==v)t.value=c;return}
+  if(t.type==='number'&&t.value!==''){const n=+t.value,mx=t.getAttribute('max'),mn=t.getAttribute('min');
+    if(mx!==null&&mx!==''&&n>+mx){t.value=mx;VIN.say(`Maximum ${mx} here`)}else if(mn!==null&&mn!==''&&n<+mn){t.value=mn;VIN.say(`Minimum ${mn} here`)}}
+  if((t.type==='email'||id==='wz_e')&&t.classList.contains('vbad'))VIN.mark(t)},true);
+document.addEventListener('keydown',e=>{const t=e.target;if(!t||t.tagName!=='INPUT'||e.ctrlKey||e.metaKey||e.altKey||e.key.length!==1)return;const id=t.id||'';
+  if(t.type==='number'){const mn=t.getAttribute('min');const neg=mn!==null&&mn!==''&&+mn<0;if(['e','E','+'].includes(e.key)||(e.key==='-'&&!neg)||!/[\d.\-]/.test(e.key)){e.preventDefault();VIN.say('Numbers only here')}return}
+  if((VIN.kind(id)||VIN.DIG.includes(id)||VIN.AGE[id])&&!/\d/.test(e.key)){e.preventDefault();VIN.say(VIN.AGE[id]?'Age: numbers only':'Phone: only numbers (0-9)');return}
+  if(VIN.NM.includes(id)&&/\d/.test(e.key)){e.preventDefault();VIN.say('Name: letters only - no numbers')}},true);
+document.addEventListener('focusout',e=>{const t=e.target;if(t&&t.tagName==='INPUT'&&(VIN.kind(t.id)||t.type==='email'||t.id==='wz_e'))VIN.mark(t)},true);
+/* every Save / OK button: a wrong phone or e-mail in the same form stops the save */
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled)return;const id=b.id||'';const txt=(b.textContent||'').trim();
+  if(!(/(_ok|_save|_sv|_go|_bk|_add)$/.test(id)||/^(💾\s*)?(save|ok|add|book|create|update|submit)\b/i.test(txt)))return;
+  const box=b.closest('.modal')||b.closest('.card')||b.closest('form');if(!box)return;
+  const bad=[...box.querySelectorAll('input')].filter(i=>i.offsetParent!==null&&i.value!==''&&(VIN.kind(i.id)||i.type==='email'||i.id==='wz_e')&&!VIN.mark(i));
+  if(bad.length){e.stopImmediatePropagation();e.preventDefault();bad[0].focus();toast(VIN.why(bad[0])?('Please correct: '+VIN.why(bad[0])):'Please correct the red box','err')}},true);
+{const _s=BillForm.save;BillForm.save=async function(){const st=this.st;try{const p=$('#bf_phone');if(st&&!st.addTo&&p&&$('#bf_name')&&!st.saved&&!st.busy){p.value=VIN.ph(p.value);const v=p.value;
+    if(v===''){if(S().phoneReq!==false&&!st.edit){toast('Enter the mobile number (11 digits)','err');p.focus();return}}
+    else if(!VIN.ok(v)){VIN.mark(p);p.focus();const m=Modal.open('⚠ Mobile number is not correct',`<p style="margin:2px 0 6px">You typed <b>${v.length} digit(s)</b>: <b style="font-size:16px;letter-spacing:1px">${esc(v)}</b></p><p style="margin:0">A mobile number has <b>11 digits</b> and starts with <b>01</b> (for example 01712345678).</p>`,{w:'sm',focus:false,foot:'<button class="btn btn-a" data-ok>OK</button>'});const cl=()=>{Modal.close(m);setTimeout(()=>{p.focus();p.select&&p.select()},30)};$('[data-ok]',m).onclick=cl;m._onEsc=cl;setTimeout(()=>{const o=$('[data-ok]',m);o&&o.focus()},40);return}
+    const nm=$('#bf_name').value.trim();if(nm&&!/\p{L}/u.test(nm)){toast('Enter a correct patient name','err');$('#bf_name').focus();return}}}catch(e){console.warn(e)}
+  return _s.apply(this,arguments)}}
+{const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{const ap=$('#st_ap',el);if(!ap||$('#st_phr',el))return;
+    (ap.closest('label')||ap).insertAdjacentHTML('afterend',`<label class="chk"><input type="checkbox" id="st_phr"${S().phoneReq!==false?' checked':''}> New Bill: mobile number is required (11 digits, starts with 01)</label>`);
+    const b=$('#st_save'),orig=b&&b.onclick;if(b)b.onclick=async()=>{const v=$('#st_phr',el).checked;await (orig&&orig());const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',phoneReq:v})}}catch(e){console.warn(e)}}}
+CHANGELOG.unshift({v:'2.17.0',d:'2026-12-13',n:['Whole software: each box takes only what belongs there - mobile / phone: numbers only, at most 11 digits (+880 is changed to 0); person names: letters only; age: Years up to 150, Months up to 11, Days up to 31; every number / money box: numbers only, no e, + or minus, and not above its maximum; NID / passport: letters and numbers; e-mail is checked','Every Save button: a wrong mobile number, phone or e-mail in the form is shown in red with the reason and the save is stopped','Mobile number check: while typing it shows how many digits are still needed; on Save a short or wrong number (not 11 digits, not starting with 01) is stopped with a clear message','Settings → New Bill: mobile number is required (on by default) - can be turned off for patients without a phone']});
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>
