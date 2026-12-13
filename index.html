@@ -9416,7 +9416,11 @@ function fit(doc,B){fitNames(doc);const th=doc.querySelector('.pw>thead'),fs=doc
 function render(body,o,k){const B=build(body,o,k);const f=document.createElement('iframe');f.setAttribute('aria-hidden','true');
   f.style.cssText=`position:fixed;left:-30000px;top:0;width:${Math.ceil(B.d.w*MM)+4}px;height:${Math.ceil((B.d.h||200)*MM)}px;border:0;opacity:0;pointer-events:none;z-index:-999`;
   document.body.appendChild(f);const doc=f.contentDocument||f.contentWindow.document;doc.open();doc.write(B.html);doc.close();let done=false;
-  const fire=()=>{if(done)return;done=true;if(!B.simple){try{fit(doc,B)}catch(e){console.warn(e)}}const ae=document.activeElement;
+  const fire=()=>{if(done)return;done=true;
+    /* wait for the fonts (Bangla name font loads late on some PCs), then fit the names again so they are never cut */
+    const fr=(doc.fonts&&doc.fonts.ready)?Promise.race([doc.fonts.ready,new Promise(r=>setTimeout(r,1200))]):Promise.resolve();
+    fr.then(()=>{if(!B.simple){try{fit(doc,B)}catch(e){console.warn(e)}}try{fitNames(doc)}catch(e){}try{f.contentWindow.addEventListener('beforeprint',()=>{try{fitNames(doc)}catch(e){}})}catch(e){}fire2()})};
+  const fire2=()=>{const ae=document.activeElement;
     setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){console.warn(e)}
       setTimeout(()=>{try{window.focus();if(ae&&ae.focus&&document.contains(ae))ae.focus()}catch(e){}},30);setTimeout(()=>f.remove(),2500)},40)};
   const imgs=[...doc.images].filter(i=>!i.complete);if(imgs.length){let n=imgs.length;imgs.forEach(i=>{i.onload=i.onerror=()=>{if(--n<=0)fire()}});setTimeout(fire,1200)}else setTimeout(fire,60)}
@@ -11038,6 +11042,7 @@ SCREENS.mytx={t:'My Transaction',st:null,render(el){if(!$('#tx_css'))document.he
     Print.go(`${Print.head(true)}<div class="ttl"><span>TRANSACTION REPORT</span><div style="font-size:12px;margin-top:4px">${esc(sub())}</div></div>${tb}<div class="sig"><div><b>Prepared By</b></div><div><b>Checked By</b></div><div><b>Authorized Signature</b></div></div>${Print.foot()}`,{page:'A4 landscape',margin:'9mm 10mm',title:'Transactions_'+st.from+'_'+st.to,skipDialog:true,promptOrient:false})};
   draw()}};
 CHANGELOG.unshift({v:'2.16.0',d:'2026-12-13',n:['New report "My Transaction" (Main menu): every money received - new bill, due collection, refund, doctor fee - with bill no, patient ID, name, mobile, collection, discount, purpose, date-time and user','My Transaction filters: date, user, type, patient name, mobile, bill no and patient ID; due collection rows are highlighted; totals for new bill, due collection, discount and total collection; print (A4 landscape) and Excel','Users who do not see reports see only their own transactions','New bill number style (Settings → Billing): year + month + serial - 26121, 26122 … 2612123; the serial starts again from 1 every month (January 2027: 27011, 27012 …)','If two computers make the same short bill number before they sync, the bill made later takes the next free number and the user is told to print it again','Invoice / money receipt: the DUE stamp is now dark black with a thick border and a bigger due amount, so it is clear on every printer']});
+CHANGELOG.unshift({v:'2.16.1',d:'2026-12-13',n:['Print: the center name (Bangla and English) is fitted again after the fonts finish loading and just before printing, so the name is never cut on small papers like Envelope C5 or A5']});
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>

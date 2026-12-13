@@ -1,5 +1,5 @@
 {
-  "version": "2.16.0",
+  "version": "2.16.1",
   "date": "2026-12-13",
-  "notes": "My Transaction report, short bill number, clear DUE stamp"
+  "notes": "Center name never cut on small papers"
 }
