@@ -10495,9 +10495,10 @@ CHANGELOG.unshift({v:'2.13.0',d:'2026-12-13',n:['Local Server + online report: w
    Part 2 "Online Serial": patients book a serial from their mobile (auto-confirm or reception approval),
    the fee is paid at the chamber. Each part can be licensed and switched on separately. */
 if(!COLS.includes('sq'))COLS.push('sq');
-const SQD={sqOn:true,sqVoice:true,sqTpl:'Serial number {n}, please come to room {room}.',sqRepeat:2,sqRate:0.9,sqNames:true,sqArr:false,sqTicker:'',
+const SQD={sqOn:true,sqVoice:true,sqTpl:'Attention please. Serial number {n}, {name}. Please come to room number {room}.',sqRepeat:2,sqRate2:0.8,sqSayName:true,sqNames:true,sqArr:false,sqTicker:'',
   sqOnline:false,sqApprove:false,sqDays:7,sqLimit:2};
-const sqS=()=>({...SQD,...S()});
+const SQ_OLDTPL='Serial number {n}, please come to room {room}.';
+const sqS=()=>{const o={...SQD,...S()};if(!o.sqTpl||o.sqTpl===SQ_OLDTPL)o.sqTpl=SQD.sqTpl;return o};
 const SQ={tvOk:()=>hasMod('serial')||hasMod('sqtv'),onOk:()=>hasMod('serial')||hasMod('sqon'),
   tv(){return SQ.tvOk()&&sqS().sqOn!==false},on(){return SQ.onOk()&&!!sqS().sqOnline}};
 const SQDAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -10557,7 +10558,7 @@ function sqPendDlg(){const td=today();const L=()=>DB.all('appointments').filter(
 
 /* ---------- TV snapshot (same data for the in-app TV and the 2nd-screen window) ---------- */
 function sqSnap(ids){const td=today(),s=sqS();ids=(ids&&ids.length?ids:sqDocsOn(td)).slice(0,3);
-  return {at:Date.now(),name:s.name,logo:s.logo||'',ticker:s.sqTicker||'',names:s.sqNames!==false,voice:s.sqVoice!==false,tpl:s.sqTpl||SQD.sqTpl,rep:Math.min(3,Math.max(1,num(s.sqRepeat)||2)),rate:num(s.sqRate)||0.9,
+  return {at:Date.now(),name:s.name,logo:s.logo||'',ticker:s.sqTicker||'',names:s.sqNames!==false,voice:s.sqVoice!==false,tpl:s.sqTpl,sayName:s.sqSayName!==false,rep:Math.min(3,Math.max(1,num(s.sqRepeat)||2)),rate:num(s.sqRate2)||0.8,
     docs:ids.map(c=>{const d=sqDoc(c),st=sqSt(td,c),L=sqList(td,c),cur=st.curId&&DB.get('appointments',st.curId);const run=cur&&cur.status==='called'?cur:null;
       return {id:c,name:d.name,degree:d.degree||'',spec:d.spec||'',room:d.room||'',time:d.time||'',photo:sqPh(c),cur:run?{n:run.serial,p:run.patName}:null,calls:num(st.calls),callAt:num(st.callAt),brk:st.brk||null,
         next:L.filter(a=>a.status==='waiting').slice(0,8).map(a=>({n:a.serial,p:a.patName})),wait:L.filter(a=>a.status==='waiting').length,absent:L.filter(a=>a.status==='absent').map(a=>a.serial).slice(-12),done:L.filter(a=>a.status==='seen').length}})}}
@@ -10590,13 +10591,24 @@ function sqTvHtml(S0){const n=S0.docs.length;const d0=new Date();
   return `${top}<div class="sqtv-body">${body}</div>${S0.ticker?`<div class="sqtv-tk"><span>${esc(S0.ticker)}</span></div>`:''}`}
 /* voice: chime + English speech, queued */
 const SQV={q:[],busy:false,seen:{},fl:{},ac:null,voice:'',
-  chime(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;this.ac=this.ac||new C();const t=this.ac.currentTime;[[880,0],[660,.32]].forEach(([f,o])=>{const g=this.ac.createGain(),os=this.ac.createOscillator();os.type='sine';os.frequency.value=f;g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(.5,t+o+.03);g.gain.exponentialRampToValueAtTime(.0001,t+o+.6);os.connect(g);g.connect(this.ac.destination);os.start(t+o);os.stop(t+o+.65)})}catch(e){}},
-  text(tpl,d){const n=String(d.cur?d.cur.n:'');let t=String(tpl||SQD.sqTpl);if(!d.room)t=t.replace(/,?\s*please come to room \{room\}\.?/i,', please come in.').replace(/\{room\}/g,'the doctor');
-    return t.replace(/\{n\}/g,n).replace(/\{room\}/g,d.room).replace(/\{doctor\}/g,d.name||'').replace(/\{name\}/g,d.cur?d.cur.p:'')},
-  pick(){const vs=window.speechSynthesis?speechSynthesis.getVoices():[];if(!vs.length)return null;const want=localStorage.getItem('amazdiag_tvvoice')||'';return vs.find(v=>v.name===want)||vs.find(v=>/en[-_]IN/i.test(v.lang))||vs.find(v=>/en[-_]GB/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))||null},
-  say(text,rep,rate){return new Promise(res=>{if(!window.speechSynthesis)return res();let i=0;const one=()=>{if(i++>=rep)return res();const u=new SpeechSynthesisUtterance(text);const v=this.pick();if(v)u.voice=v;u.lang=v?v.lang:'en-US';u.rate=rate||0.9;u.onend=()=>setTimeout(one,700);u.onerror=()=>setTimeout(one,300);speechSynthesis.speak(u)};one();setTimeout(res,25000)})},
+  /* airport style: three soft bell tones, then short clear sentences with pauses */
+  chime(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;this.ac=this.ac||new C();if(this.ac.state==='suspended')this.ac.resume();const t=this.ac.currentTime+.05;
+    [[523.25,0],[659.25,.42],[783.99,.84]].forEach(([f,o])=>{[[1,.42],[2,.10],[3,.04]].forEach(([h,a])=>{const g=this.ac.createGain(),os=this.ac.createOscillator();os.type='sine';os.frequency.value=f*h;
+      g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(a,t+o+.02);g.gain.exponentialRampToValueAtTime(.0001,t+o+1.25);os.connect(g);g.connect(this.ac.destination);os.start(t+o);os.stop(t+o+1.3)})})}catch(e){}},
+  /* the sentence → a list of short sentences, said one by one with a pause */
+  text(tpl,d,sayName){const n=String(d.cur?d.cur.n:'');const nm=sayName!==false&&d.cur?String(d.cur.p||'').replace(/\s+/g,' ').trim():'';let t=String(tpl||SQD.sqTpl);if(t===SQ_OLDTPL)t=SQD.sqTpl;
+    return t.split(/(?<=[.!?])\s+/).map(x=>{x=x.trim();if(/\{room\}/.test(x)&&!String(d.room||'').trim())return 'Please come in.';if(/\{name\}/.test(x)&&!nm)x=x.replace(/,?\s*\{name\}/g,'');
+      return x.replace(/\{n\}/g,n).replace(/\{room\}/g,String(d.room||'').trim()).replace(/\{doctor\}/g,d.name||'').replace(/\{name\}/g,nm).replace(/\s+,/g,',').replace(/,\s*([.!?])/g,'$1').trim()}).filter(x=>x&&!/^[.!?,]+$/.test(x))},
+  /* clearest voice first: chosen on this TV → Microsoft "Natural" (Edge) → Google UK English Female → other English */
+  pick(bn){const vs=window.speechSynthesis?speechSynthesis.getVoices():[];if(!vs.length)return null;if(bn)return vs.find(v=>/^bn/i.test(v.lang))||null;const want=localStorage.getItem('amazdiag_tvvoice')||'';const en=vs.filter(v=>/^en/i.test(v.lang));
+    return vs.find(v=>v.name===want)||en.find(v=>/natural/i.test(v.name)&&/en[-_](GB|IN|US)/i.test(v.lang))||en.find(v=>/Google UK English Female/i.test(v.name))||en.find(v=>/Google US English/i.test(v.name))||en.find(v=>/en[-_]GB/i.test(v.lang))||en.find(v=>/en[-_]IN/i.test(v.lang))||en[0]||null},
+  sayOne(text,rate){return new Promise(res=>{let done=false;const fin=()=>{if(!done){done=true;res()}};const bn=/[ঀ-৿]/.test(text);const v=this.pick(bn);
+    if(bn&&!v){text=text.replace(/[ঀ-৿]+/g,' ').replace(/\s+/g,' ').trim();if(!text||/^[.,!?]*$/.test(text))return fin()}
+    const u=new SpeechSynthesisUtterance(text);const v2=v||this.pick();if(v2)u.voice=v2;u.lang=v2?v2.lang:'en-GB';u.rate=rate||0.8;u.pitch=1;u.volume=1;u.onend=fin;u.onerror=fin;speechSynthesis.speak(u);setTimeout(fin,Math.max(6000,text.length*160))})},
+  async say(list,rep,rate){if(!window.speechSynthesis)return;if(!Array.isArray(list))list=[String(list)];try{speechSynthesis.cancel()}catch(e){}
+    for(let r=0;r<(rep||1);r++){for(let i=0;i<list.length;i++){await this.sayOne(list[i],rate);await new Promise(z=>setTimeout(z,450))}if(r<rep-1)await new Promise(z=>setTimeout(z,1100))}},
   push(snap){for(const d of snap.docs){const k=d.id,old=this.seen[k];this.seen[k]=d.calls;if(old===undefined)continue;if(d.calls>old&&d.cur&&Date.now()-d.callAt<180000){this.q.push({d,snap});this.fl[k]=Date.now()+6500}}this.run()},
-  async run(){if(this.busy)return;this.busy=true;try{while(this.q.length){const {d,snap}=this.q.shift();this.chime();await new Promise(r=>setTimeout(r,1100));if(snap.voice)await this.say(this.text(snap.tpl,d),snap.rep,snap.rate)}}finally{this.busy=false}}};
+  async run(){if(this.busy)return;this.busy=true;try{while(this.q.length){const {d,snap}=this.q.shift();this.chime();await new Promise(r=>setTimeout(r,2300));if(snap.voice)await this.say(this.text(snap.tpl,d,snap.sayName),snap.rep,snap.rate)}}finally{this.busy=false}}};
 function sqTvPaint(host,wrap,snap){SQV.push(snap);wrap.className='sqtv n'+Math.max(1,snap.docs.length);const h=sqTvHtml(snap);if(host._h!==h){host.innerHTML=h;host._h=h}}
 function sqTvStartScr(host,go){const st=document.createElement('div');st.className='sqtv-st';
   st.innerHTML=`<div style="font-size:30px;font-weight:700">📺 Serial TV Display</div><div style="opacity:.85;max-width:560px">Press Start once so the TV can play the call sound and voice.</div><select id="sqv_v"><option value="">Voice: automatic (English)</option></select><button id="sqv_go">▶ Start</button>`;
@@ -10643,9 +10655,10 @@ function sqSetup(box){const s=sqS(),tvL=SQ.tvOk(),onL=SQ.onOk();
      <label class="chk"><input type="checkbox" id="sq_on"${s.sqOn!==false?' checked':''}> Use the serial calling system (Call next on the Serial List)</label>
      <label class="chk"><input type="checkbox" id="sq_vo"${s.sqVoice!==false?' checked':''}> Voice call on the TV (English)</label>
      <label class="chk"><input type="checkbox" id="sq_nm"${s.sqNames!==false?' checked':''}> Show patient names on the TV</label>
+     <label class="chk"><input type="checkbox" id="sq_sn"${s.sqSayName!==false?' checked':''}> Say the patient name in the voice call</label>
      <label class="chk"><input type="checkbox" id="sq_ar"${s.sqArr?' checked':''}> Call online-booked patients only after "✔ Arrived"</label>
-     ${fld('Voice sentence — {n} = serial, {room} = room, {doctor} = doctor name',`<input id="sq_tp" value="${esc(s.sqTpl||SQD.sqTpl)}">`)}
-     <div class="g2">${fld('Say it',`<select id="sq_rp">${opts([['1','1 time'],['2','2 times'],['3','3 times']],String(s.sqRepeat||2))}</select>`)}${fld('Voice speed',`<select id="sq_rt">${opts([['0.8','Slow'],['0.9','Normal'],['1','Fast']],String(s.sqRate||0.9))}</select>`)}</div>
+     ${fld('Voice sentences — {n} = serial, {name} = patient, {room} = room, {doctor} = doctor',`<input id="sq_tp" value="${esc(s.sqTpl)}">`)}<div class="muted" style="font-size:11.5px;margin:-4px 0 6px">Each sentence (ending with a full stop) is said separately with a short pause, like an airport announcement. <a href="#" id="sq_tpd">Use the standard sentence</a></div>
+     <div class="g2">${fld('Say it',`<select id="sq_rp">${opts([['1','1 time'],['2','2 times'],['3','3 times']],String(s.sqRepeat||2))}</select>`)}${fld('Voice speed',`<select id="sq_rt">${opts([['0.7','Slow — very clear'],['0.8','Normal (recommended)'],['0.9','A little fast']],String(s.sqRate2||0.8))}</select>`)}</div>
      ${fld('Running text at the bottom of the TV',`<input id="sq_tk" value="${esc(s.sqTicker||'')}" placeholder="e.g. Welcome to ${esc(s.name)} · Hotline ${esc(s.phone||'')}">`)}
      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-a btn-s" id="sq_tv">📺 Open TV here (full screen)</button><button class="btn btn-o btn-s" id="sq_tv2">🖥 TV on 2nd screen (HDMI)</button><button class="btn btn-o btn-s" id="sq_vt">🔊 Test voice</button></div>
      <div class="muted" style="font-size:12px;margin-top:8px;line-height:1.6"><b>Two ways to run the TV:</b><br>① TV connected by HDMI to the reception computer → "TV on 2nd screen".<br>② A separate computer / TV-box with Chrome → sign in to this software there with a user and press "Open TV here". It updates every few seconds through Cloud Sync or the Local Server.</div></div>`:''}
@@ -10662,10 +10675,10 @@ function sqSetup(box){const s=sqS(),tvL=SQ.tvOk(),onL=SQ.onOk();
   $$('[data-sqd]',box).forEach(b=>b.onclick=()=>sqDocForm(b.dataset.sqd));
   {const q=$('#sq_q',box);if(q)q.oninput=()=>{_sqQ=q.value;$$('tr[data-n]',box).forEach(tr=>tr.style.display=sqMatch(tr.dataset.n,_sqQ)?'':'none')}}
   const g=id=>$('#'+id,box);
-  g('sq_save').onclick=()=>{const v={};if(tvL)Object.assign(v,{sqOn:g('sq_on').checked,sqVoice:g('sq_vo').checked,sqNames:g('sq_nm').checked,sqArr:g('sq_ar').checked,sqTpl:g('sq_tp').value.trim()||SQD.sqTpl,sqRepeat:num(g('sq_rp').value)||2,sqRate:num(g('sq_rt').value)||0.9,sqTicker:g('sq_tk').value.trim()});
+  g('sq_save').onclick=()=>{const v={};if(tvL)Object.assign(v,{sqOn:g('sq_on').checked,sqVoice:g('sq_vo').checked,sqNames:g('sq_nm').checked,sqArr:g('sq_ar').checked,sqSayName:g('sq_sn').checked,sqTpl:g('sq_tp').value.trim()||SQD.sqTpl,sqRepeat:num(g('sq_rp').value)||2,sqRate2:num(g('sq_rt').value)||0.8,sqTicker:g('sq_tk').value.trim()});
     if(onL)Object.assign(v,{sqOnline:g('sq_ol').checked,sqApprove:g('sq_ap').value==='1',sqDays:num(g('sq_dy').value)||7,sqLimit:num(g('sq_lm').value)||2});
     const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',...v});log('Serial Pro settings','saved');toast('Saved');App.render()};
-  if(tvL){g('sq_tv').onclick=()=>sqTvPick(false);g('sq_tv2').onclick=()=>sqTvPick(true);g('sq_vt').onclick=()=>{SQV.chime();setTimeout(()=>SQV.say(SQV.text(g('sq_tp').value,{cur:{n:26,p:'Test'},room:'3',name:'Doctor'}),1,num(g('sq_rt').value)||0.9),1000)}}
+  if(tvL){g('sq_tv').onclick=()=>sqTvPick(false);g('sq_tv2').onclick=()=>sqTvPick(true);g('sq_vt').onclick=()=>{SQV.chime();setTimeout(()=>SQV.say(SQV.text(g('sq_tp').value,{cur:{n:26,p:'Abdul Karim'},room:'3',name:'Doctor'},g('sq_sn').checked),1,num(g('sq_rt').value)||0.8),2300)};g('sq_tpd').onclick=e=>{e.preventDefault();g('sq_tp').value=SQD.sqTpl}}
   if(onL){const cp=g('sq_cp');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(url);toast('Link copied — share it on Facebook / WhatsApp')}catch(e){toast('Could not copy','err')}};const op=g('sq_op');if(op)op.onclick=()=>window.open(url,'_blank');const po=g('sq_po');if(po)po.onclick=()=>sqPoster(url);
     g('sq_code').onclick=async()=>{let sb=false;try{sb=lan?RM.cfg().prov==='sb':Sync.cfg().prov==='sb'}catch(e){}try{await navigator.clipboard.writeText(sb?SB_SQL:GAS_CODE);toast(sb?'Supabase SQL copied — Supabase → SQL Editor → paste → Run':'Apps Script code copied — paste it in Extensions → Apps Script → Save → Deploy → Manage deployments → Edit → New version')}catch(e){toast('Could not copy','err')}}}}
 function sqTvPick(pop){const td=today();const on=sqDocsOn(td);const all=sqAllDocs().sort((a,b)=>(on.includes(b.key)-on.includes(a.key))||String(a.name).localeCompare(b.name));
@@ -10798,6 +10811,38 @@ try{if(!(navigator.clipboard&&navigator.clipboard.writeText)){Object.definePrope
 CHANGELOG.unshift({v:'2.14.1',d:'2026-12-13',n:['Copy buttons (server code, booking link, keys) now work when the software is opened from the Local Server address (http://192.168.x.x:8787) — before, the browser blocked copying there']});
 CHANGELOG.unshift({v:'2.14.2',d:'2026-12-13',n:['TV display: "✕ Exit TV" works again — the password box (Settings → Security → ask password again) opened behind the TV, now the TV hides first and comes back if the password is cancelled','TV: "Exit TV" button moved to the bottom-right so it does not cover the clock; no white dash when no serial is running']});
 CHANGELOG.unshift({v:'2.14.3',d:'2026-12-13',n:['📺 TV & Online Serial: all doctors of the Doctor List are now shown (before only the Consultants), with a search box — Edit any doctor to set photo, room and online booking','TV doctor picker: all doctors with search; a Doctor List doctor becomes a chamber doctor automatically when chosen or saved','Online booking page: search box for doctor or speciality when there are many doctors']});
+CHANGELOG.unshift({v:'2.14.4',d:'2026-12-13',n:['🔊 TV voice call like an airport announcement: three soft bell tones, then short sentences with a pause between them — "Attention please. Serial number 26, Abdul Karim. Please come to room number 3."','The patient name is said in the call (can be switched off: "Say the patient name in the voice call"); a name written in Bangla is said with a Bangla voice when the computer has one','Slower, clearer speed by default (Normal = 0.8; Slow — very clear = 0.7) and the clearest voice is chosen automatically (Microsoft Natural on Edge, Google UK English Female on Chrome). "Use the standard sentence" link in TV & Online Serial']});
+/* v2.14.5 — license check also works when the software is opened from the Local Server (http://192.168.x.x):
+   there the browser has no crypto.subtle, so the ECDSA P-256 / SHA-256 signature is checked in plain JavaScript */
+const ECV=(()=>{
+  const K=new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+  function sha256(msg){const l=msg.length,bl=((l+9+63)>>6)<<6,b=new Uint8Array(bl);b.set(msg);b[l]=0x80;const dv=new DataView(b.buffer);dv.setUint32(bl-4,(l*8)>>>0);dv.setUint32(bl-8,Math.floor(l/0x20000000));
+    const H=new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]),W=new Uint32Array(64);const R=(x,n)=>(x>>>n)|(x<<(32-n));
+    for(let o=0;o<bl;o+=64){for(let i=0;i<16;i++)W[i]=dv.getUint32(o+i*4);for(let i=16;i<64;i++){const s0=R(W[i-15],7)^R(W[i-15],18)^(W[i-15]>>>3),s1=R(W[i-2],17)^R(W[i-2],19)^(W[i-2]>>>10);W[i]=(W[i-16]+s0+W[i-7]+s1)>>>0}
+      let [a,bb,c,d,e,f,g,h]=H;for(let i=0;i<64;i++){const S1=R(e,6)^R(e,11)^R(e,25),ch=(e&f)^(~e&g),t1=(h+S1+ch+K[i]+W[i])>>>0,S0=R(a,2)^R(a,13)^R(a,22),mj=(a&bb)^(a&c)^(bb&c),t2=(S0+mj)>>>0;h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=bb;bb=a;a=(t1+t2)>>>0}
+      H[0]+=a;H[1]+=bb;H[2]+=c;H[3]+=d;H[4]+=e;H[5]+=f;H[6]+=g;H[7]+=h}
+    const out=new Uint8Array(32);const ov=new DataView(out.buffer);for(let i=0;i<8;i++)ov.setUint32(i*4,H[i]);return out}
+  const B=x=>BigInt(x);
+  const P=B('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'),N=B('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
+    GX=B('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'),GY=B('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5'),BB=B('0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b');
+  const md=(a,m)=>{a%=m;return a<0n?a+m:a};
+  const inv=(a,m)=>{let [o,r]=[md(a,m),m],[x,y]=[1n,0n];while(r){const q=o/r;[o,r]=[r,o-q*r];[x,y]=[y,x-q*y]}return o===1n?md(x,m):0n};
+  const toInt=u=>{let h='0x';for(const x of u)h+=x.toString(16).padStart(2,'0');return u.length?B(h):0n};
+  /* Jacobian points [X,Y,Z], Z=0 = infinity */
+  function dbl(p){const [X,Y,Z]=p;if(!Z||!Y)return [0n,1n,0n];const YY=md(Y*Y,P),S=md(4n*X*YY,P),ZZ=md(Z*Z,P),M=md(3n*(X-ZZ)*(X+ZZ),P),X3=md(M*M-2n*S,P);return [X3,md(M*(S-X3)-8n*YY*YY,P),md(2n*Y*Z,P)]}
+  function add(p,q){if(!p[2])return q;if(!q[2])return p;const [X1,Y1,Z1]=p,[X2,Y2,Z2]=q,Z1Z1=md(Z1*Z1,P),Z2Z2=md(Z2*Z2,P),U1=md(X1*Z2Z2,P),U2=md(X2*Z1Z1,P),S1=md(Y1*Z2*Z2Z2,P),S2=md(Y2*Z1*Z1Z1,P);
+    if(U1===U2)return S1===S2?dbl(p):[0n,1n,0n];const H=md(U2-U1,P),R2=md(S2-S1,P),HH=md(H*H,P),HHH=md(H*HH,P),V=md(U1*HH,P),X3=md(R2*R2-HHH-2n*V,P);return [X3,md(R2*(V-X3)-S1*HHH,P),md(H*Z1*Z2,P)]}
+  function mul2(a,G,b,Q){let r=[0n,1n,0n];const GQ=add(G,Q);for(let i=255;i>=0;i--){r=dbl(r);const x=(a>>B(i))&1n,y=(b>>B(i))&1n;if(x&&y)r=add(r,GQ);else if(x)r=add(r,G);else if(y)r=add(r,Q)}return r}
+  function onCurve(x,y){return md(y*y-(x*x*x-3n*x+BB),P)===0n}
+  function verify(jwk,sig,data){try{if(!(sig&&sig.length===64))return false;const qx=toInt(b64uDec(jwk.x)),qy=toInt(b64uDec(jwk.y));if(!onCurve(qx,qy))return false;
+    const r=toInt(sig.slice(0,32)),s=toInt(sig.slice(32));if(r<=0n||r>=N||s<=0n||s>=N)return false;const e=toInt(sha256(data)),w=inv(s,N);if(!w)return false;
+    const R0=mul2(md(e*w,N),[GX,GY,1n],md(r*w,N),[qx,qy,1n]);if(!R0[2])return false;const zi=inv(R0[2],P),x=md(R0[0]*zi*zi,P);return md(x,N)===r}catch(e){return false}}
+  return {sha256,verify}})();
+{const _v=License.verify.bind(License);License.verify=async function(key){if(window.crypto&&crypto.subtle)return _v(key);
+  const x=this.parse(key);if(!x)return {ok:false,err:'License key format is not valid'};if(!['diag','pharm','hosp'].includes(x.p.p))return {ok:false,err:'This key is not for AMAZ Diagnostic / Pharmacy'};
+  return ECV.verify(LIC_PUB,b64uDec(x.sig),new TextEncoder().encode(x.body))?{ok:true,p:x.p,key:x.key}:{ok:false,err:'Key signature is invalid (fake or modified key)'}}}
+
+CHANGELOG.unshift({v:'2.14.5',d:'2026-12-13',n:['License key now works on every computer of the Local Server (opened as http://192.168.x.x:8787): the browser does not give its security tools on such addresses, so the key is now checked by the software itself — no internet needed']});
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>
