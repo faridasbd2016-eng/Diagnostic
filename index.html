@@ -11043,6 +11043,24 @@ SCREENS.mytx={t:'My Transaction',st:null,render(el){if(!$('#tx_css'))document.he
   draw()}};
 CHANGELOG.unshift({v:'2.16.0',d:'2026-12-13',n:['New report "My Transaction" (Main menu): every money received - new bill, due collection, refund, doctor fee - with bill no, patient ID, name, mobile, collection, discount, purpose, date-time and user','My Transaction filters: date, user, type, patient name, mobile, bill no and patient ID; due collection rows are highlighted; totals for new bill, due collection, discount and total collection; print (A4 landscape) and Excel','Users who do not see reports see only their own transactions','New bill number style (Settings → Billing): year + month + serial - 26121, 26122 … 2612123; the serial starts again from 1 every month (January 2027: 27011, 27012 …)','If two computers make the same short bill number before they sync, the bill made later takes the next free number and the user is told to print it again','Invoice / money receipt: the DUE stamp is now dark black with a thick border and a bigger due amount, so it is clear on every printer']});
 CHANGELOG.unshift({v:'2.16.1',d:'2026-12-13',n:['Print: the center name (Bangla and English) is fitted again after the fonts finish loading and just before printing, so the name is never cut on small papers like Envelope C5 or A5']});
+/* ===================== v2.16.2 — New Bill: bold labels, darker boxes, fits small monitors ===================== */
+{const css=`<style id="bf4_css">.bfc .nb .f>span{font-weight:700!important;color:#0f172a!important}.bfc .nb .tot .tr2>span{font-weight:700}.bfc .tx2 .tr2>span{font-weight:700!important;color:#1e293b!important}
+.bfc input:not([type=checkbox]):not([type=radio]),.bfc select{border:1.5px solid #7b8ba1!important;color:#0f172a}.bfc input::placeholder{color:#94a3b8}
+.bfc input:not([type=checkbox]):not([type=radio]):focus,.bfc select:focus{border-color:#0f766e!important;box-shadow:0 0 0 3px rgba(15,118,110,.2)!important;outline:none}
+.bfc .nb .tot .bx{border:1.5px solid #94a3b8!important}.bfc .nb .tot .tr2:has(#bf_dp){display:flex!important;align-items:center;gap:6px}.bfc .nb .tot .tr2:has(#bf_dp)>span{flex:0 0 auto}.bfc .nb .tot .tr2:has(#bf_dp)>div{flex:1 1 auto;min-width:0}.bfc .nb .tot #bf_dp,.bfc .nb .tot #bf_da{flex:1 1 0;min-width:0;width:auto!important;box-sizing:border-box}.bfc .items{border:1.5px solid #94a3b8;border-radius:8px}
+@media(min-width:861px) and (max-width:1100px){.bfc .nb{grid-template-columns:minmax(0,1fr) 270px!important;gap:10px!important}.bfc .nb .frm.bf3{gap:5px 8px!important}.bfc .tx2 .tr2>span{font-size:11.5px!important}}
+@media(max-height:820px){#nav.rbody{flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}#nav.rbody>a{flex:0 0 auto}}</style>`;
+  if(!document.getElementById('bf4_css'))document.head.insertAdjacentHTML('beforeend',css)}
+/* the test list takes the free height; when the screen is too short the whole bill form is scaled down a little so the buttons always stay on screen */
+BillForm.fit=function(){const st=this.st;if(!st||!st.el||!st.el.isConnected)return;const card=$('.bfc',st.el)||$('.card',st.el);const it=$('.items',st.el);if(card)card.style.zoom='';
+  if(!it||window.innerWidth<=860){if(it){it.style.maxHeight='';it.style.height=''}return}
+  let sc=st.el;while(sc&&sc!==document.body&&!/(auto|scroll)/.test(getComputedStyle(sc).overflowY))sc=sc.parentElement;if(!sc||sc===document.body)sc=document.scrollingElement||document.documentElement;
+  const MIN=170;const setH=h=>{it.style.height=h+'px';it.style.maxHeight=h+'px'};
+  it.style.maxHeight='none';it.style.height='';const extra=sc.scrollHeight-sc.clientHeight;const want=it.offsetHeight-extra-2;
+  if(want>=MIN||!card){setH(Math.max(150,Math.floor(want)));return}
+  let z=1;setH(MIN);for(let n=0;n<8&&sc.scrollHeight>sc.clientHeight+1;n++){z=+(z-0.04).toFixed(2);if(z<0.7){z=0.7;card.style.zoom=z;break}card.style.zoom=z}
+  const room=sc.clientHeight-sc.scrollHeight;if(room>2)setH(MIN+Math.floor(room/z)-2)};
+CHANGELOG.unshift({v:'2.16.2',d:'2026-12-13',n:['New Bill: field names (Name, Age, Gender, Delivery …) are bold and the input boxes have a darker border, so it is clear where to type','New Bill on small monitors: the totals stay on the right side down to 860 px wide, the menu stays on one line on short screens, and when the screen is too short the bill form is scaled down a little - the Save buttons always stay on screen and only the test list scrolls']});
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>
