@@ -12140,14 +12140,16 @@ document.head.insertAdjacentHTML('beforeend',`<style id="v2260_css">
 /* 4) table columns fit their text: numbers never cut, wide tables scroll sideways */
 .tbl th{white-space:nowrap}
 .tbl td.r,.tbl th.r,.tbl tfoot td,.tbl tfoot th{white-space:nowrap}
-.psx #ps_tb table{table-layout:auto!important}
-.psx #ps_tb th{width:auto!important}
-.psx #ps_tb td:nth-child(n+5):nth-child(-n+8),.psx #ps_tb th:nth-child(n+5):nth-child(-n+8),.psx #ps_tb tfoot td{white-space:nowrap!important;overflow:visible!important}
-.psx #ps_tb td:nth-child(4) .clp{min-width:150px;max-width:260px}
-.psx #ps_tb td:nth-child(9) .clp{min-width:110px;max-width:190px}
-.psx #ps_tb td:nth-child(10) .clp,.psx #ps_tb td:nth-child(11) .clp,.psx #ps_tb td:nth-child(12) .clp{min-width:70px;max-width:130px}
-.psx #ps_tb td:nth-child(2){min-width:120px}
-.psx #ps_tb .twrap{overflow:auto!important}
+.psx #ps_tb table{table-layout:fixed!important;width:100%!important;border-collapse:collapse!important}
+.psx #ps_tb th,.psx #ps_tb td{border:1px solid #94a3b8!important;padding:4px 5px!important}
+.psx #ps_tb thead th{border-bottom:2px solid #64748b!important;white-space:normal!important;line-height:1.2}
+.psx #ps_tb th:nth-child(1){width:7%!important}.psx #ps_tb th:nth-child(2){width:10%!important}.psx #ps_tb th:nth-child(3){width:7.5%!important}.psx #ps_tb th:nth-child(4){width:12.5%!important}
+.psx #ps_tb th:nth-child(5),.psx #ps_tb th:nth-child(6),.psx #ps_tb th:nth-child(7),.psx #ps_tb th:nth-child(8){width:7%!important}
+.psx #ps_tb th:nth-child(9){width:10%!important}.psx #ps_tb th:nth-child(10){width:7.5%!important}.psx #ps_tb th:nth-child(11){width:6%!important}.psx #ps_tb th:nth-child(12){width:5.5%!important}.psx #ps_tb th:nth-child(13){width:6%!important}
+.psx #ps_tb td:nth-child(n+5):nth-child(-n+8),.psx #ps_tb tfoot td{white-space:nowrap!important;overflow:visible!important;font-size:12px}
+.psx #ps_tb tfoot td{font-size:11.5px!important;letter-spacing:-.2px}
+.psx #ps_tb td .clp{-webkit-line-clamp:3!important}
+.psx #ps_tb .twrap{overflow-x:hidden!important;overflow-y:auto!important}
 /* 3) New Bill: labels take less room, Gender always shows the full word */
 body .bfc .nb .frm.bf3 label.f:not([style*="none"]),body .bfc label.f:has(#tsrch){grid-template-columns:86px minmax(0,1fr)!important}
 body .bfc .nb .frm.bf3 label.f>span{white-space:normal!important}
@@ -12577,6 +12579,7 @@ const AUTOSMP={K:[['blood','Blood test','Vacutainer Tube / Butterfly / Needle','
 {const n=['New Bill: a blood test adds the Vacutainer Tube / Butterfly / Needle charge (Tk 100) by itself, once per bill; a urine test (Urine R/M/E, urine pregnancy test …) adds the Urine Container (Tk 20) by itself - removing the last such test removes it, and ✕ removes it by hand; set the items and their price in Settings → Billing → "Sample items added by themselves"'];
  const e=CHANGELOG.find(x=>x.v==='2.26.1');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.1',d:'2026-12-14',n})}
 
+{const n=['P.Summary and Due List: the whole table fits the screen again - no side scrolling; long names and test lists go to the next line; every cell has a dark border like a printed statement; the grand total is never cut'];const e=CHANGELOG.find(x=>x.v==='2.26.2');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.2',d:'2026-12-14',n})}
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>
