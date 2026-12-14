@@ -11813,7 +11813,7 @@ CHANGELOG.unshift({v:'2.24.0',d:'2026-12-14',n:['New page Main → Investigation
 Object.assign(DEF_SET,{pdfPadT:42,pdfPadB:28,pdfPadS:12});
 const PDFPAD={want:null,cur:null,
   img(){return Media.get('pdfpad')||''},
-  cfg(){const s=S();const v=(x,d)=>x===undefined||x===''?d:num(x);return {t:v(s.pdfPadT,42),b:v(s.pdfPadB,28),side:v(s.pdfPadS,12)}},
+  cfg(){const s=S();const v=(x,d)=>x===undefined||x===''?d:num(x);const sd=v(s.pdfPadS,12);return {t:v(s.pdfPadT,42),b:v(s.pdfPadB,28),side:sd,r:v(s.pdfPadR,sd)}},
   strip(body){const t=document.createElement('template');t.innerHTML=body;t.content.querySelectorAll('.lh2,.lh2-rule').forEach(e=>e.remove());return t.innerHTML},
   /* picture tools: load, turn, find the best turn automatically */
   load(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Not a picture'));i.src=src})},
@@ -11828,10 +11828,10 @@ const PDFPAD={want:null,cur:null,
      ${has?'':'<div class="muted" style="font-size:12px;margin-top:10px">To get "On our pad": Settings → Report PDF pad → upload the scanned pad picture.</div>'}`,{w:'sm',focus:false});
     m.onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;Modal.close(m);this.want=b.dataset.w;PDFX.next();try{go()}catch(x){this.want=null;console.warn(x)}};setTimeout(()=>{const b=m.querySelector('[data-w]');b&&b.focus()},60)}};
 {const _mk=PDFX.make.bind(PDFX);PDFX.make=async function(body,o={}){const w=PDFPAD.want;PDFPAD.want=null;if(!w||w==='lh')return _mk(body,o);
-   body=PDFPAD.strip(body);if(w==='blank'){const c=PDFPAD.cfg();return _mk(body,{...o,margin:`${c.t}mm ${c.side}mm ${c.b}mm ${c.side}mm`})}
+   body=PDFPAD.strip(body);if(w==='blank'){const c=PDFPAD.cfg();return _mk(body,{...o,margin:`${c.t}mm ${c.r}mm ${c.b}mm ${c.side}mm`})}
    const c=PDFPAD.cfg();const src=PDFPAD.img();if(!src)return _mk(body,o);const sz=this.pageSize(o.page);
-   PDFPAD.cur={img:await PDFPAD.load(src),pw:sz.w,ph:sz.h||297,mg:{t:c.t,b:c.b,l:c.side,r:c.side}};
-   try{return await _mk(body,{...o,margin:`${c.t}mm ${c.side}mm ${c.b}mm ${c.side}mm`})}finally{PDFPAD.cur=null}};
+   PDFPAD.cur={img:await PDFPAD.load(src),pw:sz.w,ph:sz.h||297,mg:{t:c.t,b:c.b,l:c.side,r:c.r}};
+   try{return await _mk(body,{...o,margin:`${c.t}mm ${c.r}mm ${c.b}mm ${c.side}mm`})}finally{PDFPAD.cur=null}};
  const _sh=PDFX.shot.bind(PDFX);PDFX.shot=async function(node,css,cw,ch,off){
    /* signatures at the bottom of the page (like the printed report): stretch the report body to the page height */
    try{if(!off&&node&&node.querySelector){const sg=[...node.querySelectorAll('.sig,.sgb,.rp-sig,.pg-end')].pop();if(sg&&!sg.dataset.pushed){const H=ch*this.MM;const nh=node.tagName==='BODY'?node.scrollHeight:node.getBoundingClientRect().height;
@@ -11855,10 +11855,10 @@ new MutationObserver(()=>{const a=document.getElementById('dv_pr');if(a&&!docume
     <div style="flex:1;min-width:240px">
      <div class="row" style="gap:8px;flex-wrap:wrap"><label class="btn btn-o" style="cursor:pointer">📤 Upload pad picture<input type="file" id="pp_up" accept="image/*" style="display:none"></label>${cur?'<button class="btn btn-o" id="pp_rm">🗑 Remove</button>':''}</div>
      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px;align-items:flex-end">${fld('Turn (degree)',`<input type="number" id="pp_deg" step="0.1" min="-10" max="10" value="${esc(S().pdfPadDeg||0)}" style="width:90px">`)}<button class="btn btn-o" id="pp_auto">🪄 Straighten by itself</button><button class="btn btn-o" id="pp_apply">↻ Apply turn</button></div>
-     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${fld('Free space from top (mm)',`<input type="number" id="pp_t" min="0" max="150" value="${c.t}">`)}${fld('From bottom (mm)',`<input type="number" id="pp_b" min="0" max="150" value="${c.b}">`)}${fld('Left and right (mm)',`<input type="number" id="pp_s" min="0" max="40" value="${c.side}">`)}</div>
+     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${fld('Free space from top (mm)',`<input type="number" id="pp_t" min="0" max="150" value="${c.t}">`)}${fld('From bottom (mm)',`<input type="number" id="pp_b" min="0" max="150" value="${c.b}">`)}${fld('Left (mm)',`<input type="number" id="pp_s" min="0" max="60" value="${c.side}">`)}${fld('Right (mm)',`<input type="number" id="pp_r" min="0" max="60" value="${c.r}">`)}</div>
      <div class="muted" style="font-size:12px">The red box shows where the report is written. Keep it below the pad's header and above its footer.</div>
      <div class="row" style="margin-top:8px"><button class="btn btn-a" id="pp_sv">💾 Save pad settings</button></div></div></div></div>`);
-  let src=Media.get('pdfpad_src')||cur||'';const box=()=>{const t=num($('#pp_t',el).value),b=num($('#pp_b',el).value),s=num($('#pp_s',el).value);Object.assign($('#pp_box',el).style,{top:t+'px',bottom:b+'px',left:s+'px',right:s+'px'})};box();['pp_t','pp_b','pp_s'].forEach(i=>$('#'+i,el).oninput=box);
+  let src=Media.get('pdfpad_src')||cur||'';const box=()=>{const bx=$('#pp_box',el);const W=(bx.parentElement&&bx.parentElement.clientWidth)||210;const k=W/210;const t=num($('#pp_t',el).value),b=num($('#pp_b',el).value),s=num($('#pp_s',el).value),r=num($('#pp_r',el).value);Object.assign(bx.style,{top:t*k+'px',bottom:b*k+'px',left:s*k+'px',right:r*k+'px'})};box();setTimeout(box,200);['pp_t','pp_b','pp_s','pp_r'].forEach(i=>$('#'+i,el).oninput=box);
   const make=async deg=>{const c0=DB.get('settings','main')||DEF_SET;DB.put('settings',{...c0,id:'main',pdfPadDeg:deg});const im=await PDFPAD.load(src);const cv=PDFPAD.draw(im,deg,1654);const d=cv.toDataURL('image/jpeg',0.85);Media.set('pdfpad',d);$('#pp_pv',el).querySelector('img')?$('#pp_pv',el).querySelector('img').src=d:App.render();return d};
   $('#pp_up',el).onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!/^image\//.test(f.type))return toast('Please upload a picture (JPG / PNG). A PDF scan can be saved as a picture first.','err');
     const fr=new FileReader();fr.onload=async()=>{try{const im=await PDFPAD.load(fr.result);const cv=document.createElement('canvas');const W=Math.min(2000,im.naturalWidth),H=Math.round(im.naturalHeight*W/im.naturalWidth);cv.width=W;cv.height=H;cv.getContext('2d').drawImage(im,0,0,W,H);src=cv.toDataURL('image/jpeg',0.88);Media.set('pdfpad_src',src);
@@ -11866,7 +11866,7 @@ new MutationObserver(()=>{const a=document.getElementById('dv_pr');if(a&&!docume
   const rm=$('#pp_rm',el);if(rm)rm.onclick=()=>{Media.set('pdfpad','');Media.set('pdfpad_src','');toast('Pad picture removed');App.render()};
   $('#pp_auto',el).onclick=async()=>{if(!src)return toast('Upload the pad picture first','err');toast('Straightening…');const a=PDFPAD.auto(await PDFPAD.load(src));$('#pp_deg',el).value=a;await make(a);toast(`Turned ${a}°`)};
   $('#pp_apply',el).onclick=async()=>{if(!src)return toast('Upload the pad picture first','err');await make(num($('#pp_deg',el).value));toast('Done')};
-  $('#pp_sv',el).onclick=()=>{const cur2=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur2,id:'main',pdfPadT:num($('#pp_t',el).value),pdfPadB:num($('#pp_b',el).value),pdfPadS:num($('#pp_s',el).value)});log('Settings','Report PDF pad');toast('Saved')}}catch(e){console.warn(e)}}}
+  $('#pp_sv',el).onclick=()=>{const cur2=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur2,id:'main',pdfPadT:num($('#pp_t',el).value),pdfPadB:num($('#pp_b',el).value),pdfPadS:num($('#pp_s',el).value),pdfPadR:num($('#pp_r',el).value)});log('Settings','Report PDF pad');toast('Saved')}}catch(e){console.warn(e)}}}
 {const _n=['Report PDF for e-mail / WhatsApp: new "⬇ PDF" button in Report Delivery and in the report view - choose "On our pad" (the scanned pad picture with logo, address and security background behind the report), "With letterhead" or "Blank"','Settings → Report PDF pad: upload the scanned pad picture; a crooked scan is straightened by itself (or turn it by hand), and set the free space for the report with a live red box'];const e=CHANGELOG.find(x=>x.v==='2.24.0');if(e)e.n.push(..._n);else CHANGELOG.unshift({v:'2.24.0',d:'2026-12-14',n:_n})}
 /* ===================== v2.24.1 — P.Summary / Due List fit small screens; square boxes on New Bill; wider PDF window ===================== */
 document.head.insertAdjacentHTML('beforeend',`<style id="v2241_css">
@@ -12189,19 +12189,6 @@ body .bfc .nb .frm.bf3 #bf_dd{padding-left:4px!important;padding-right:2px!impor
 .sdm .sdr button{height:30px;min-width:30px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer}
 .sdm .sdr button.x{color:#dc2626}
 @media(max-width:760px){.sdm{grid-template-columns:1fr}}
-/* 12) themes */
-body[data-thm]:not([data-thm="default"]) .btn-a,body[data-thm]:not([data-thm="default"]) .btn.pri{background:var(--acc)!important;border-color:var(--acc)!important}
-body[data-thm]:not([data-thm="default"]) #nav.rbody a:not(.on){background:linear-gradient(var(--t3),var(--t4))!important;border-color:var(--t5)!important;color:var(--pri)!important}
-body[data-thm]:not([data-thm="default"]) #nav.rbody a.on{background:linear-gradient(var(--acc),var(--acc3))!important;border-color:var(--acc3)!important;color:#fff!important}
-body[data-thm]:not([data-thm="default"]) #rtabs a.on{color:var(--pri)!important;border-top:3px solid var(--acc)}
-body[data-thm]:not([data-thm="default"]) .hintbar{background:linear-gradient(90deg,var(--t3),#fff)!important;border-color:var(--t5)!important}
-body[data-thm]:not([data-thm="default"]) .tbl thead th{background:var(--t3)!important}
-body[data-thm]:not([data-thm="default"]) .blogo,body[data-thm]:not([data-thm="default"]) .avatar{background:linear-gradient(135deg,var(--acc2),var(--acc))!important}
-body.sidenav[data-thm]:not([data-thm="default"]) .ribbon,body.sidenav[data-thm]:not([data-thm="default"]) #nav.rbody{background:linear-gradient(180deg,var(--pri),var(--pri2))!important}
-body.sidenav[data-thm]:not([data-thm="default"]) #nav.rbody a:not(.on){background:transparent!important;border-color:transparent!important;color:#e2e8f0!important}
-body.sidenav[data-thm]:not([data-thm="default"]) #nav.rbody a.on{background:var(--acc)!important;color:#fff!important}
-body[data-thm]:not([data-thm="default"]) a.ib,body[data-thm]:not([data-thm="default"]) .tabs a.on{color:var(--acc3)}
-body[data-thm]:not([data-thm="default"]) .tabs a.on{border-bottom-color:var(--acc)!important}
 </style>`);
 
 /* ---------- 12, 13) themes and fonts ---------- */
@@ -12301,7 +12288,7 @@ const SIGSET={K:[['usg','Ultrasonogram (USG)',/ultra|usg|sono|doppler/i],['xr','
    return `<div class="sig">${blocks.map(x=>sigBlockHtml(x.t,x.img)).join('')}</div>`}}}catch(e){console.warn(e)}return _sg.apply(this,arguments)}}
 {const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{const anchor=$('#st_s3',el);if(!anchor||$('#sgs_card',el))return;const card=anchor.closest('.card');const ss=S().sigSets||{};
    const sec=([k,t])=>{const g=ss[k]||{};return `<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-top:10px"><label class="chk" style="font-weight:800"><input type="checkbox" data-sgon="${k}"${g.on?' checked':''}> ${t} reports use their own signatures</label>
-     <div class="g4" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:8px">${[1,2,3,4].map(i=>{const img=i<4?Media.get('sigslot_'+k+'_'+i):'';return `<div><div class="muted" style="font-size:11.5px">Signature ${i}${i===4?' (optional)':i===1?' (left)':i===2?' (middle)':' (right)'}</div><textarea data-sgt="${k}_${i}" rows="3" style="width:100%" placeholder="${i===3?'Dr. Name\\nMBBS, DMU (Ultra)\\nConsultant Sonologist':'Name\\nDegree'}">${esc(g['t'+i]||'')}</textarea>${i<4?`<div class="row" style="gap:6px;align-items:center;margin-top:4px">${img?`<img src="${esc(img)}" style="height:34px;max-width:110px;object-fit:contain;border:1px solid #e2e8f0;border-radius:4px;background:#fff">`:'<span class="muted" style="font-size:11px">No picture</span>'}<label class="btn btn-o btn-s" style="cursor:pointer">Upload<input type="file" accept="image/*" data-sgi="${k}_${i}" style="display:none"></label>${img?`<a class="ib" data-sgr="${k}_${i}" style="color:#dc2626">✕</a>`:''}</div>`:''}</div>`}).join('')}</div></div>`};
+     <div class="g4" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:8px">${[1,2,3,4].map(i=>{const img=i<4?Media.get('sigslot_'+k+'_'+i):'';return `<div><div class="muted" style="font-size:11.5px">Signature ${i}${i===4?' (optional)':i===1?' (left)':i===2?' (middle)':' (right)'}</div><textarea data-sgt="${k}_${i}" rows="3" style="width:100%" placeholder="${i===3?'Dr. Name&#10;MBBS, DMU (Ultra)&#10;Consultant Sonologist':'Name&#10;Degree'}">${esc(g['t'+i]||'')}</textarea>${i<4?`<div class="row" style="gap:6px;align-items:center;margin-top:4px">${img?`<img src="${esc(img)}" style="height:34px;max-width:110px;object-fit:contain;border:1px solid #e2e8f0;border-radius:4px;background:#fff">`:'<span class="muted" style="font-size:11px">No picture</span>'}<label class="btn btn-o btn-s" style="cursor:pointer">Upload<input type="file" accept="image/*" data-sgi="${k}_${i}" style="display:none"></label>${img?`<a class="ib" data-sgr="${k}_${i}" style="color:#dc2626">✕</a>`:''}</div>`:''}</div>`}).join('')}</div></div>`};
    card.insertAdjacentHTML('afterend',`<div class="card" id="sgs_card"><div class="ch">✍ Separate signatures for USG, X-Ray and ECG / Echo reports</div><div class="muted" style="font-size:12.5px">Tick a report type and write its doctors here - those reports then print and make PDF with these signatures instead of the lab signatures above. A signature set in Test Setup → Department still wins. The verifying doctor's own signature is placed in the right box like the lab reports.</div>${SIGSET.K.map(sec).join('')}</div>`);
    const save=o=>{const cur=S().sigSets||{};const n={...cur};for(const k in o)n[k]={...(cur[k]||{}),...o[k]};setSet({sigSets:n})};
    $$('[data-sgon]',el).forEach(c=>c.onchange=()=>{save({[c.dataset.sgon]:{on:c.checked}});toast('Saved')});
@@ -12419,6 +12406,176 @@ document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&(e.key==='A'||
  'Themes: 8 standard colour themes (Navy and Teal, Ocean Blue, Emerald Green, Royal Purple, Hospital Maroon, Slate Gray, Sunset Orange, Sky Cyan) for all computers or one computer',
  'Fonts: choose the screen font (Segoe UI, Inter, Roboto, Open Sans, Noto Sans, Poppins, Calibri, Arial, Tahoma, Verdana) for all computers or one computer; prints keep their own font'];
  const e=CHANGELOG.find(x=>x.v==='2.26.0');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.0',d:'2026-12-14',n})}
+
+/* ===================== v2.26.1 — premium themes that change the whole screen, with a picture of each to choose from; PDF pad left / right separately ===================== */
+const PTH={
+ classic:{n:'Classic Navy & Teal',d:'The standard look',bg:'#eef2f7',hdr:'#ffffff',hdrFg:'#0f172a',hdrMut:'#64748b',srch:'#f8fafc',srchFg:'#0f172a',rib:'linear-gradient(#f8fafc,#e2e8f0)',ribBd:'#cbd5e1',tab:'#0b2545',tabOn:'#ffffff',tabOnFg:'#0b2545',tabBar:'#0d9488',btn:'linear-gradient(#f0f9ff,#bae6fd)',btnBd:'#7dd3fc',btnFg:'#0b2545',btnOn:'linear-gradient(#0d9488,#0f766e)',btnOnFg:'#fff',side:'#0b2545',sideFg:'#dbeafe',sideOn:'linear-gradient(90deg,#0d9488,#0f766e)',sideHead:'#7dd3fc',acc:'#0d9488',acc2:'#0f766e',accL:'#ccfbf1',th:'#f8fafc',thFg:'#0f172a',link:'#1d4e89',sbar:'#f1f5f9',sbarFg:'#475569',logo:'linear-gradient(135deg,#14b8a6,#0d9488)',pri:'#0b2545'},
+ corporate:{n:'Corporate Blue',d:'Clean office look, like Microsoft 365',bg:'#f3f6fa',hdr:'#ffffff',hdrFg:'#0f1f33',hdrMut:'#5b6b80',srch:'#f1f5fb',srchFg:'#0f1f33',rib:'#ffffff',ribBd:'#dbe4ef',tab:'#44546a',tabOn:'#eaf2fd',tabOnFg:'#0f6cbd',tabBar:'#0f6cbd',btn:'#ffffff',btnBd:'#d5e0ee',btnFg:'#1f3a5f',btnOn:'#0f6cbd',btnOnFg:'#fff',side:'#0c2140',sideFg:'#c9d7ea',sideOn:'#0f6cbd',sideHead:'#7fb3ef',acc:'#0f6cbd',acc2:'#0b5aa3',accL:'#e8f1fc',th:'#edf3fa',thFg:'#16324f',link:'#0f6cbd',sbar:'#ffffff',sbarFg:'#51637a',logo:'linear-gradient(135deg,#2b88d8,#0f6cbd)',pri:'#0c2140'},
+ emerald:{n:'Medical Emerald',d:'Green hospital look, coloured top bar',bg:'#f2f7f5',hdr:'linear-gradient(90deg,#064e3b,#065f46)',hdrFg:'#ecfdf5',hdrMut:'#a7f3d0',srch:'rgba(255,255,255,.12)',srchFg:'#ffffff',rib:'#ecfdf5',ribBd:'#bbf7d0',tab:'#065f46',tabOn:'#ffffff',tabOnFg:'#047857',tabBar:'#10b981',btn:'#ffffff',btnBd:'#a7f3d0',btnFg:'#065f46',btnOn:'linear-gradient(#10b981,#059669)',btnOnFg:'#fff',side:'#053b2d',sideFg:'#d1fae5',sideOn:'linear-gradient(90deg,#10b981,#059669)',sideHead:'#6ee7b7',acc:'#059669',acc2:'#047857',accL:'#ecfdf5',th:'#e7f6ef',thFg:'#064e3b',link:'#047857',sbar:'#064e3b',sbarFg:'#d1fae5',logo:'linear-gradient(135deg,#34d399,#059669)',pri:'#064e3b'},
+ indigo:{n:'Royal Indigo',d:'Modern violet, soft and rich',bg:'#f5f5fb',hdr:'#ffffff',hdrFg:'#1e1b4b',hdrMut:'#6b6b9a',srch:'#f3f2fd',srchFg:'#1e1b4b',rib:'linear-gradient(#f8f8ff,#eef0ff)',ribBd:'#dfe2fb',tab:'#4338ca',tabOn:'#ffffff',tabOnFg:'#4338ca',tabBar:'#6366f1',btn:'#ffffff',btnBd:'#d9dcfb',btnFg:'#312e81',btnOn:'linear-gradient(135deg,#4f46e5,#7c3aed)',btnOnFg:'#fff',side:'linear-gradient(180deg,#1e1b4b,#312e81)',sideFg:'#e0e7ff',sideOn:'linear-gradient(90deg,#6366f1,#8b5cf6)',sideHead:'#a5b4fc',acc:'#4f46e5',acc2:'#4338ca',accL:'#eef2ff',th:'#eef0fe',thFg:'#312e81',link:'#4f46e5',sbar:'#ffffff',sbarFg:'#5b5f8a',logo:'linear-gradient(135deg,#818cf8,#6d28d9)',pri:'#1e1b4b'},
+ midnight:{n:'Midnight Pro',d:'Dark top bar and menu, bright work area',bg:'#eef1f5',hdr:'#0f172a',hdrFg:'#f1f5f9',hdrMut:'#94a3b8',srch:'#1e293b',srchFg:'#f1f5f9',rib:'#1e293b',ribBd:'#0f172a',tab:'#cbd5e1',tabOn:'#334155',tabOnFg:'#ffffff',tabBar:'#38bdf8',btn:'#273449',btnBd:'#3b4a61',btnFg:'#e2e8f0',btnOn:'linear-gradient(#0ea5e9,#0284c7)',btnOnFg:'#fff',side:'#0f172a',sideFg:'#cbd5e1',sideOn:'linear-gradient(90deg,#0ea5e9,#0284c7)',sideHead:'#7dd3fc',acc:'#0284c7',acc2:'#0369a1',accL:'#e0f2fe',th:'#e8edf3',thFg:'#0f172a',link:'#0369a1',sbar:'#0f172a',sbarFg:'#cbd5e1',logo:'linear-gradient(135deg,#38bdf8,#0284c7)',pri:'#0f172a'},
+ maroon:{n:'Maroon & Gold',d:'Premium hospital look with gold',bg:'#f9f5f2',hdr:'linear-gradient(90deg,#4c0519,#6b0f2a)',hdrFg:'#fef3c7',hdrMut:'#fcd34d',srch:'rgba(255,255,255,.1)',srchFg:'#fff7ed',rib:'#fffaf2',ribBd:'#f0dcc0',tab:'#7f1d1d',tabOn:'#ffffff',tabOnFg:'#9f1239',tabBar:'#d4a017',btn:'#ffffff',btnBd:'#f0d9b5',btnFg:'#7f1d1d',btnOn:'linear-gradient(#9f1239,#7f1d1d)',btnOnFg:'#fde68a',side:'linear-gradient(180deg,#4c0519,#3b0414)',sideFg:'#fde2e4',sideOn:'linear-gradient(90deg,#be123c,#9f1239)',sideHead:'#fcd34d',acc:'#9f1239',acc2:'#881337',accL:'#fff1f2',th:'#fbeee6',thFg:'#5f0f25',link:'#9f1239',sbar:'#4c0519',sbarFg:'#fde68a',logo:'linear-gradient(135deg,#d4a017,#9f1239)',pri:'#4c0519'},
+ graphite:{n:'Minimal Graphite',d:'Black and white, very clean',bg:'#f6f6f7',hdr:'#ffffff',hdrFg:'#111827',hdrMut:'#6b7280',srch:'#f3f4f6',srchFg:'#111827',rib:'#ffffff',ribBd:'#e5e7eb',tab:'#4b5563',tabOn:'#f3f4f6',tabOnFg:'#111827',tabBar:'#111827',btn:'#ffffff',btnBd:'#e5e7eb',btnFg:'#374151',btnOn:'#111827',btnOnFg:'#fff',side:'#111827',sideFg:'#d1d5db',sideOn:'#374151',sideHead:'#9ca3af',acc:'#111827',acc2:'#000000',accL:'#f3f4f6',th:'#f9fafb',thFg:'#111827',link:'#111827',sbar:'#ffffff',sbarFg:'#6b7280',logo:'linear-gradient(135deg,#4b5563,#111827)',pri:'#111827'},
+ ocean:{n:'Ocean Cyan',d:'Fresh blue-green, coloured top bar',bg:'#eff6f8',hdr:'linear-gradient(90deg,#0e7490,#0891b2)',hdrFg:'#ffffff',hdrMut:'#cffafe',srch:'rgba(255,255,255,.16)',srchFg:'#ffffff',rib:'#ecfeff',ribBd:'#a5f3fc',tab:'#155e75',tabOn:'#ffffff',tabOnFg:'#0e7490',tabBar:'#06b6d4',btn:'#ffffff',btnBd:'#a5f3fc',btnFg:'#155e75',btnOn:'linear-gradient(#06b6d4,#0891b2)',btnOnFg:'#fff',side:'#083344',sideFg:'#cffafe',sideOn:'linear-gradient(90deg,#06b6d4,#0891b2)',sideHead:'#67e8f9',acc:'#0891b2',acc2:'#0e7490',accL:'#ecfeff',th:'#e6f7fa',thFg:'#164e63',link:'#0e7490',sbar:'#083344',sbarFg:'#cffafe',logo:'linear-gradient(135deg,#22d3ee,#0e7490)',pri:'#083344'},
+ sunrise:{n:'Warm Sunrise',d:'Warm orange, friendly',bg:'#fbf7f3',hdr:'#ffffff',hdrFg:'#431407',hdrMut:'#9a3412',srch:'#fff7ed',srchFg:'#431407',rib:'linear-gradient(#fffaf5,#ffedd5)',ribBd:'#fed7aa',tab:'#9a3412',tabOn:'#ffffff',tabOnFg:'#c2410c',tabBar:'#f97316',btn:'#ffffff',btnBd:'#fed7aa',btnFg:'#7c2d12',btnOn:'linear-gradient(#f97316,#ea580c)',btnOnFg:'#fff',side:'linear-gradient(180deg,#431407,#7c2d12)',sideFg:'#ffedd5',sideOn:'linear-gradient(90deg,#f97316,#ea580c)',sideHead:'#fdba74',acc:'#ea580c',acc2:'#c2410c',accL:'#fff7ed',th:'#fff1e6',thFg:'#7c2d12',link:'#c2410c',sbar:'#ffffff',sbarFg:'#9a3412',logo:'linear-gradient(135deg,#fb923c,#ea580c)',pri:'#431407'}};
+const PTH_OLD={default:'classic',ocean:'ocean',emerald:'emerald',purple:'indigo',maroon:'maroon',slate:'graphite',sunset:'sunrise',sky:'ocean'};
+function pthCss(k,T){const P=`body[data-thm="${k}"]`;return `
+${P}{--bg:${T.bg};--acc:${T.acc};--acc2:${T.acc2};--accl:${T.accL};--pri:${T.pri};background:${T.bg}!important}
+${P} header.top{background:${T.hdr}!important;color:${T.hdrFg}!important;border-bottom-color:${T.ribBd}!important}
+${P} header.top .brandmini b,${P} header.top h2,${P} header.top .clock,${P} header.top .clock b,${P} header.top .um b,${P} header.top #bell{color:${T.hdrFg}!important}
+${P} header.top .brandmini small,${P} header.top .um small,${P} header.top .sync span{color:${T.hdrMut}!important}
+${P} header.top .gs{background:${T.srch}!important;border-color:${T.ribBd}!important}${P} header.top .gs input{background:transparent!important;color:${T.srchFg}!important}${P} header.top .gs input::placeholder{color:${T.hdrMut}!important;opacity:.9}${P} header.top .gs svg{stroke:${T.hdrMut}!important}
+${P} .blogo,${P} header.top .av{background:${T.logo}!important;color:#fff!important}
+${P} .ribbon{background:${T.rib}!important;border-color:${T.ribBd}!important}
+${P} #rtabs a{color:${T.tab}!important;background:transparent!important}
+${P} #rtabs a.on{background:${T.tabOn}!important;color:${T.tabOnFg}!important;box-shadow:inset 0 3px 0 ${T.tabBar}!important}
+${P} #nav.rbody a{background:${T.btn}!important;border-color:${T.btnBd}!important;color:${T.btnFg}!important}
+${P} #nav.rbody a svg{stroke:currentColor}
+${P} #nav.rbody a.on{background:${T.btnOn}!important;border-color:transparent!important;color:${T.btnOnFg}!important}
+${P}.sidenav .ribbon{background:${T.side}!important}
+${P}.sidenav #nav.rbody a{background:transparent!important;color:${T.sideFg}!important}
+${P}.sidenav #nav.rbody a:hover{background:rgba(255,255,255,.08)!important}
+${P}.sidenav #nav.rbody a.on{background:${T.sideOn}!important;color:#fff!important}
+${P}.sidenav #nav.rbody .sg{color:${T.sideHead}!important}${P}.sidenav #nav.rbody .sgi{color:${T.sideHead}!important}
+${P} .btn-a,${P} .btn.pri,${P} .bigbtn:not([style*="background"]){background:${T.acc}!important;border-color:${T.acc}!important;color:#fff!important}
+${P} .btn-a:hover{background:${T.acc2}!important}
+${P} .btn-p{background:${T.pri}!important;color:#fff!important}
+${P} .sttabs a.on,${P} .tabs a.on{background:${T.acc}!important;border-color:${T.acc}!important;color:#fff!important}
+${P} .tabs a.on{background:transparent!important;color:${T.acc2}!important;border-bottom:2px solid ${T.acc}!important}
+${P} .tbl thead th,${P} .tbl tfoot td{background:${T.th}!important;color:${T.thFg}!important}
+${P} a.ib,${P} .tbl a.ib{color:${T.link}}
+${P} .hintbar{background:linear-gradient(90deg,${T.accL},#ffffff)!important;border-color:${T.ribBd}!important}
+${P} .card .ch{color:${T.thFg}}
+${P} .kpi{border-top:3px solid ${T.acc}!important}
+${P} input:focus,${P} select:focus,${P} textarea:focus{border-color:${T.acc}!important;box-shadow:0 0 0 3px ${T.accL}!important;outline:none}
+${P} input[type=checkbox],${P} input[type=radio]{accent-color:${T.acc}}
+${P} #sbar{background:${T.sbar}!important;color:${T.sbarFg}!important;border-top-color:${T.ribBd}!important}${P} #sbar b,${P} #sbar .vt{color:${T.sbarFg}!important}
+${P} #sbar .vt{background:rgba(127,127,127,.16)!important;border-color:transparent!important}
+${P} header.top .sync{background:${T.srch}!important;border:1px solid ${T.ribBd}}
+${P} .modal .mh{background:linear-gradient(90deg,${T.accL},#fff)!important}
+${P} .bfc .tot input,${P} .bfc .items thead th{background:${T.th}!important}
+`}
+document.head.insertAdjacentHTML('beforeend',`<style id="v2261_css">${Object.entries(PTH).filter(([k])=>k!=='classic').map(([k,T])=>pthCss(k,T)).join('\n')}
+.thg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:6px}
+.thc{border:2px solid #e2e8f0;border-radius:12px;padding:8px;cursor:pointer;background:#fff;transition:.15s;position:relative}
+.thc:hover{border-color:#94a3b8;transform:translateY(-2px);box-shadow:0 8px 20px rgba(15,23,42,.08)}
+.thc.on{border-color:#16a34a;box-shadow:0 0 0 3px #bbf7d0}
+.thc.on::after{content:'✓ In use';position:absolute;top:12px;right:12px;background:#16a34a;color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:10px}
+.thc .tn{font-weight:800;font-size:13.5px;margin-top:7px}.thc .td{font-size:11.5px;color:#64748b}
+.thp{height:118px;border-radius:8px;overflow:hidden;display:grid;grid-template-rows:16px 13px 13px 1fr 9px;border:1px solid #e2e8f0;font-size:0}
+.thp .h{display:flex;align-items:center;gap:4px;padding:0 5px}.thp .h i{width:9px;height:9px;border-radius:3px}.thp .h b{height:4px;width:46px;border-radius:2px;opacity:.8}.thp .h s{margin-left:auto;height:7px;width:52px;border-radius:4px}
+.thp .t{display:flex;align-items:flex-end;gap:3px;padding:0 5px}.thp .t u{height:9px;width:26px;border-radius:3px 3px 0 0}
+.thp .n{display:flex;align-items:center;gap:3px;padding:0 5px}.thp .n u{height:8px;width:22px;border-radius:3px;border:1px solid}
+.thp .w{padding:5px 6px;display:grid;gap:4px;align-content:start}.thp .w .c{background:#fff;border-radius:4px;border:1px solid #e5e7eb;overflow:hidden}.thp .w .c i{display:block;height:7px}.thp .w .c em{display:block;height:4px;margin:4px 5px;background:#e5e7eb;border-radius:2px}.thp .w .k{display:flex;gap:4px}.thp .w .k u{flex:1;height:14px;background:#fff;border-radius:3px;border:1px solid #e5e7eb}.thp .w .bt{height:9px;width:44px;border-radius:3px;justify-self:end}
+.thp.sd{grid-template-columns:34px 1fr;grid-template-rows:16px 1fr 9px}.thp.sd .h{grid-column:1/3}.thp.sd .sb{grid-row:2;display:grid;gap:3px;align-content:start;padding:5px 4px}.thp.sd .sb u{height:6px;border-radius:2px;opacity:.55}.thp.sd .sb u.on{opacity:1}.thp.sd .w{grid-row:2}.thp.sd .f{grid-column:1/3}
+</style>`);
+/* remove the old theme names, keep a saved choice working */
+Object.keys(THEMES).forEach(k=>delete THEMES[k]);Object.keys(PTH).forEach(k=>THEMES[k]=[PTH[k].n]);
+LOOK.cur=function(){const s=S(),p=this.pc();const m=t=>PTH[t]?t:(PTH_OLD[t]||'classic');return {theme:m(p.theme||s.theme||'classic'),font:p.font||s.uiFont||'segoe'}};
+{const _ap=LOOK.apply.bind(LOOK);LOOK.apply=function(){const c=this.cur();const k=c.theme+'|'+c.font;if(k===this._last)return;_ap();this._last=k;document.body.setAttribute('data-thm',c.theme);
+  const r=document.documentElement.style;['--pri','--pri2','--pri3','--acc','--acc2','--acc3','--t3','--t4','--t5','--bg','--accl'].forEach(v=>r.removeProperty(v))}}
+LOOK._last='';setTimeout(()=>{try{LOOK._last='';LOOK.apply()}catch(e){}},0);
+function pthPrev(T,side){const hb=`<div class="h" style="background:${T.hdr}"><i style="background:${T.logo}"></i><b style="background:${T.hdrFg}"></b><s style="background:${T.srch};border:1px solid ${T.ribBd}"></s></div>`;
+  const work=`<div class="w" style="background:${T.bg}"><div class="k"><u style="border-top:2px solid ${T.acc}"></u><u style="border-top:2px solid ${T.acc}"></u><u style="border-top:2px solid ${T.acc}"></u></div><div class="c"><i style="background:${T.th}"></i><em></em><em style="width:70%"></em></div><div class="bt" style="background:${T.acc}"></div></div>`;
+  if(side)return `<div class="thp sd">${hb}<div class="sb" style="background:${T.side}">${[1,0,0,0,0,0].map((o,i)=>`<u class="${i===1?'on':''}" style="background:${i===1?T.sideOn:T.sideFg}"></u>`).join('')}</div>${work}<div class="f" style="background:${T.sbar};border-top:1px solid ${T.ribBd}"></div></div>`;
+  return `<div class="thp">${hb}<div class="t" style="background:${T.rib}">${[0,1,0,0].map(o=>`<u style="background:${o?T.tabOn:'transparent'};${o?`box-shadow:inset 0 2px 0 ${T.tabBar}`:''}"></u>`).join('')}</div><div class="n" style="background:${T.rib};border-bottom:1px solid ${T.ribBd}">${[0,1,0,0,0].map(o=>`<u style="background:${o?T.btnOn:T.btn};border-color:${o?'transparent':T.btnBd}"></u>`).join('')}</div>${work}<div style="background:${T.sbar};border-top:1px solid ${T.ribBd}"></div></div>`}
+/* Settings → General → Look: pictures of every theme */
+{const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{const lk=$('#lk_card',el);if(!lk||$('#thg',el))return;const cur=LOOK.cur().theme;const pc=LOOK.pc();const side=document.body.classList.contains('sidenav');const s=S();
+   const sel=$('#lk_t',el),selp=$('#lk_tp',el);[sel,selp].forEach(x=>{if(x){const l=x.closest('label.f');if(l)l.style.display='none'}});
+   lk.querySelector('.ch').insertAdjacentHTML('afterend',`<div class="muted" style="font-size:12.5px">Click a theme to use it. The whole screen changes - top bar, menu, buttons, tables, tabs and status bar. Printed papers stay the same.</div>
+     <div class="row" style="gap:16px;margin:8px 0 2px;flex-wrap:wrap"><label class="chk" style="white-space:nowrap;display:inline-flex;gap:6px;align-items:center"><input type="radio" name="thw" value="all" ${pc.theme?'':'checked'}> For all computers</label><label class="chk" style="white-space:nowrap;display:inline-flex;gap:6px;align-items:center"><input type="radio" name="thw" value="pc" ${pc.theme?'checked':''}> Only this computer</label>${pc.theme?'<a class="ib" id="th_pcx">Use the all-computers theme here again</a>':''}</div>
+     <div class="thg" id="thg">${Object.entries(PTH).map(([k,T])=>`<div class="thc${k===cur?' on':''}" data-th="${k}">${pthPrev(T,side)}<div class="tn">${esc(T.n)}</div><div class="td">${esc(T.d)}</div></div>`).join('')}</div>`);
+   $$('[data-th]',el).forEach(c=>c.onclick=()=>{const k=c.dataset.th;const pcOnly=($('input[name="thw"]:checked',el)||{}).value==='pc';if(pcOnly)LOOK.setPc({theme:k});else{LOOK.setPc({theme:''});setSet({theme:k})}LOOK._last='';LOOK.apply();
+     $$('.thc',el).forEach(x=>x.classList.toggle('on',x.dataset.th===k));toast((pcOnly?'This computer: ':'All computers: ')+PTH[k].n)});
+   const x=$('#th_pcx',el);if(x)x.onclick=()=>{LOOK.setPc({theme:''});LOOK._last='';LOOK.apply();App.render()}}catch(e){console.warn(e)}}}
+{const n=['Themes made new: 9 premium themes (Classic Navy & Teal, Corporate Blue, Medical Emerald, Royal Indigo, Midnight Pro, Maroon & Gold, Minimal Graphite, Ocean Cyan, Warm Sunrise); each changes the whole screen - top bar, search, top menu tabs and buttons, side menu, buttons, tabs, table headers, tips, boxes in focus and the status bar',
+ 'Settings → General → Look: a small picture of every theme - click one to use it, for all computers or only this computer',
+ 'Report PDF pad: Left and Right space are now separate (top, bottom, left, right); the red box on the pad picture is drawn to scale',
+ 'Fixed: the USG / X-Ray signature boxes showed "\\n" in the example text'];
+ const e=CHANGELOG.find(x=>x.v==='2.26.1');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.1',d:'2026-12-14',n})}
+
+/* ===================== v2.26.1 (b) — H / L while typing results (also from the reference text), not printed on the report ===================== */
+Object.assign(DEF_SET,{rptFlag:'hide'});
+const REFR={cache:new Map(),
+  parse(text){const k=String(text||'');if(this.cache.has(k))return this.cache.get(k);
+    let t=k.replace(/(\d),(?=\d)/g,'$1').replace(/[–—−]/g,'-').replace(/≤/g,'<').replace(/≥/g,'>').replace(/\s+/g,' ').trim();
+    const segs=t.split(/[;\n|]+|,\s*(?=[A-Za-z<>])|\.\s+(?=[A-Za-z])|,\s+/).map(x=>x.trim()).filter(Boolean);const out=[];let last=null;
+    for(const sg of segs){const i=sg.search(/[<>]|\d/);if(i<0)continue;const lab=sg.slice(0,i).toLowerCase();const rest=sg.slice(i);let lo='',hi='',m;
+      if((m=/^(\d*\.?\d+)\s*(?:-|to)\s*(\d*\.?\d+)/i.exec(rest))){lo=+m[1];hi=+m[2]}
+      else if((m=/^<\s*=?\s*(\d*\.?\d+)/.exec(rest))){hi=+m[1]}else if((m=/^>\s*=?\s*(\d*\.?\d+)/.exec(rest))){lo=+m[1]}
+      else if((m=/^(\d*\.?\d+)\s+(\d*\.?\d+)\b/.exec(rest))&&+m[2]>+m[1]){lo=+m[1];hi=+m[2]}else continue;
+      if(/(up ?to|below|less than|under)\s*$/.test(lab)&&lo!==''&&hi===''){hi=lo;lo=''}if(/(above|more than|greater than|over)\s*$/.test(lab)&&hi!==''&&lo===''){lo=hi;hi=''}
+      const L={m:/(^|[^a-z])(m|male|males|men|man)([^a-z]|$)/.test(lab),f:/(^|[^a-z])(f|female|females|women|woman)([^a-z]|$)/.test(lab),c:/child|children|kid|paed|ped/.test(lab),i:/infant|new ?born|neonat|birth|baby/.test(lab),a:/adult/.test(lab),n:/normal|desirable|optimal|reference/.test(lab)};
+      const known=L.m||L.f||L.c||L.i||L.a||L.n;const other=!known&&/[a-z]{3,}/.test(lab.replace(/\b(age|years?|yrs?|y|serum|blood|plasma|value|range|ref)\b/g,''));
+      if(lo!==''&&hi!==''&&lo>hi)continue;const r={lo,hi,L,known,other};out.push(r);last=r}
+    this.cache.set(k,out);return out},
+  pick(text,sex,ageY){const L=this.parse(text);if(!L.length)return null;const ag=ageY==null||ageY===''||isNaN(ageY)?18:+ageY;const kid=ag<1?'i':ag<13?'c':'a';
+    if(L.some(x=>x.L.n))return L.find(x=>x.L.n);let best=null,bs=-99;
+    for(const x of L){const S=x.L.m||x.L.f,A=x.L.c||x.L.i||x.L.a;let ok=!S&&!A,sc=0;
+      if(S&&((sex==='M'&&x.L.m)||(sex==='F'&&x.L.f))){ok=true;sc+=2}
+      if(A&&((kid==='i'&&x.L.i)||(kid==='c'&&x.L.c)||(kid==='a'&&x.L.a))){ok=true;sc+=3}
+      if(S&&!A&&!sex){ok=x.L.m;sc-=1}
+      if(x.other)sc-=2;if(!ok)continue;if(sc>bs){bs=sc;best=x}}
+    if(!best&&L.length===1&&!L[0].other)best=L[0];return best}};
+let FLAG_AGE=null,FLAG_RPT=false;
+{const _f=flagOf;flagOf=function(row,sex){if(FLAG_RPT&&S().rptFlag!=='show')return '';const r=_f.apply(this,arguments);if(r||!row||row.g)return r;
+  if(hasV(row.lo)||hasV(row.hi)||(sex==='F'&&(hasV(row.flo)||hasV(row.fhi))))return r;
+  const v=String(row.v??'').trim().replace(/,/g,'');if(v===''||isNaN(+v))return '';const p=REFR.pick(row.r||'',sex,FLAG_AGE);if(!p)return '';const n=+v;
+  if(p.hi!==''&&n>p.hi)return 'H';if(p.lo!==''&&n<p.lo)return 'L';return ''}}
+const ageYears=pat=>{if(!pat)return null;const y=num(pat.ay??pat.age),m=num(pat.am),d=num(pat.ad);const u=String(pat.ageU||'Y');if(u==='M')return y/12;if(u==='D')return y/365;return y+m/12+d/365};
+{const _o=ResultForm.open;ResultForm.open=function(rid,...a){try{const r=DB.get('results',rid);const b=r&&DB.get('bills',r.billId);FLAG_AGE=b?ageYears(b.pat):null}catch(e){FLAG_AGE=null}const x=_o.call(this,rid,...a);try{RFLIVE.wire()}catch(e){}return x}}
+/* the report: H / L hidden unless Settings says show */
+{const _r=Print.reportHtml;Print.reportHtml=function(billId,...a){FLAG_RPT=true;try{const b=DB.get('bills',billId);FLAG_AGE=b?ageYears(b.pat):null;return _r.call(this,billId,...a)}finally{FLAG_RPT=false}}}
+/* the entry form: the flag and the result box change colour while typing */
+document.head.insertAdjacentHTML('beforeend',`<style id="v2262_css">.rf-h{background:#fef2f2!important;border-color:#ef4444!important;color:#b91c1c!important;font-weight:700}.rf-l{background:#eff6ff!important;border-color:#3b82f6!important;color:#1d4ed8!important;font-weight:700}
+.rflg{display:inline-block;min-width:34px;text-align:center;font-weight:800;font-size:12px;border-radius:5px;padding:2px 5px}.rflg.H{background:#dc2626;color:#fff}.rflg.L{background:#2563eb;color:#fff}</style>`);
+const RFLIVE={wire(){const m=Modal.top();if(!m)return;const tw=m.querySelector('#rf_tw');if(!tw||tw._lv)return;tw._lv=1;const run=()=>this.paint(m);tw.addEventListener('input',run);new MutationObserver(()=>setTimeout(run,0)).observe(tw,{childList:true});setTimeout(run,30)},
+  paint(m){const tw=m.querySelector('#rf_tw');if(!tw)return;const head=[...tw.querySelectorAll('thead th')].map(th=>th.textContent.trim().toLowerCase());const fi=head.indexOf('flag'),ri=head.findIndex(h=>/reference/.test(h)),vi=head.indexOf('result');if(fi<0||vi<0)return;
+    const sex=(m.textContent.match(/·\s*(Male|Female)/)||[])[1];const sx=sex==='Male'?'M':sex==='Female'?'F':'';
+    tw.querySelectorAll('tbody tr').forEach(tr=>{const td=tr.children;if(!td[vi]||!td[fi])return;const inp=td[vi].querySelector('input,select');if(!inp)return;const ref=td[ri]?td[ri].textContent.trim():'';
+      const cur=td[fi].textContent;if(/H|L|⚠/.test(cur)&&!td[fi].querySelector('.rflg')){inp.classList.toggle('rf-h',/H/.test(cur));inp.classList.toggle('rf-l',/L/.test(cur)&&!/H/.test(cur));return}
+      const f=flagOf({v:inp.value,r:ref},sx);td[fi].innerHTML=f?`<span class="rflg ${f}">${f==='H'?'▲ H':'▼ L'}</span>`:'';inp.classList.toggle('rf-h',f==='H');inp.classList.toggle('rf-l',f==='L')})}};
+/* Settings → Lab & Report: H / L on the report */
+{const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{const a=$('#st_s3',el);if(!a||$('#st_rfl',el))return;const card=a.closest('.card');
+   card.insertAdjacentHTML('beforeend',`<div class="row" style="margin-top:10px;gap:10px;align-items:center;flex-wrap:wrap">${fld('H / L mark (high / low result)',`<select id="st_rfl">${opts([['hide','Show only while typing the result - not on the report'],['show','Show while typing and on the printed report']],S().rptFlag==='show'?'show':'hide')}</select>`)}<span class="muted" style="font-size:12px">The result box turns red (▲ H) above the normal range and blue (▼ L) below it; nothing shows inside the range. The range is read from the reference value too.</span></div>`);
+   $('#st_rfl',el).onchange=e=>{setSet({rptFlag:e.target.value});toast('Saved')}}catch(e){console.warn(e)}}}
+{const n=['Result entry: while the technician types, a result above the normal range shows ▲ H in red and below shows ▼ L in blue (the box changes colour too); inside the range nothing shows - so a wrong number or a wrong decimal point is seen at once',
+ 'The normal range is also read from the reference text (for example "Male: 0-10, F: 0-20", "Adult: 4000-11000, Child: 5000-15000", "< 200", "> 40") using the patient\'s sex and age, so the old software\'s tests work too',
+ 'The H / L mark is no longer printed on the report (Settings → Lab & Report → "H / L mark" can turn it on again); critical values still print'];
+ const e=CHANGELOG.find(x=>x.v==='2.26.1');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.1',d:'2026-12-14',n})}
+
+/* ===================== v2.26.1 (c) — blood test → Vacutainer / Needle charge, urine test → Urine Container, added by themselves ===================== */
+const AUTOSMP={K:[['blood','Blood test','Vacutainer Tube / Butterfly / Needle','VAC',100,/vacut|butterfly|syringe/i],['urine','Urine test','Urine Container (Pot)','UPOT',20,/urine\s*(pot|container|cup)|container/i]],
+  cfg(){const c=S().autoSmp||{};return {blood:{on:true,...(c.blood||{})},urine:{on:true,...(c.urine||{})}}},
+  item(k){const c=this.cfg()[k];if(!c.on)return null;let t=c.testId&&DB.get('tests',c.testId);if(t&&!t._d)return t;const R=this.K.find(x=>x[0]===k);
+    t=DB.all('tests').find(x=>x.active!==false&&(R[5].test(x.name)||String(x.code).toUpperCase()===R[3])&&!/fnac|aspiration|culture/i.test(x.name));
+    if(!t){const dep=(DB.all('departments').find(d=>/service|charge/i.test(d.name))||{}).id||'dep_svc';t=DB.put('tests',{id:'t_auto_'+k,code:R[3],name:R[2],deptId:dep,price:R[4],sample:'',params:[],tpl:'',active:true,noReport:true,noComm:true,cons:[]})}
+    return t},
+  kind(t){if(!t||t.noReport)return {};const nm=String(t.name||'').toLowerCase(),sm=String(t.sample||'').toLowerCase();const dn=String(deptName(t.deptId)||'').toLowerCase();
+    if(/ultra|usg|x-ray|xray|ct scan|mri|endoscop|cardio|neuro|radiol/.test(dn))return {};const urine=/urine/.test(sm)||/urine|\bupt\b/.test(nm)||(/pregnan/.test(nm)&&!/serum|blood|beta|β|usg|ultra|scan|profile/.test(nm));
+    let blood=false;if(/blood|serum|plasma|edta|fluoride|citrate|heparin/.test(sm))blood=true;
+    else if(!sm||!/urine|stool|semen|sputum|swab|pus|fluid|csf|tissue/.test(sm)){const other=/mantoux|tuberculin|urine|stool|semen|sputum|swab|pus|fnac|biopsy|aspirat|smear|scrap|skin|nail|hair|csf|fluid|tissue|r\/m\/e|\bupt\b/.test(nm)||/pregnan/.test(nm)&&!/serum|blood|beta|β/.test(nm);
+      if(/blood/.test(nm))blood=true;else if(!other){if(/hemat|haemat|biochem|hormon|endocrin|immun|serolog|molecular|pcr|virolog/.test(dn)||/^dep_(hem|bio|hor|imm|mol)$/.test(t.deptId))blood=true;else if(/clinical path|microbio/.test(dn)&&/\b(bt|ct|esr|mp|malaria|group|rh|glucose|sugar|ict)\b/.test(nm))blood=true}}
+    return {blood,urine:urine&&!/serum|blood/.test(nm)}},
+  need(items){const n={blood:false,urine:false};for(const i of items){const t=DB.get('tests',i.testId);if(!t||t.noReport)continue;const L=(Array.isArray(t.pkg)&&t.pkg.length?t.pkg.map(id=>DB.get('tests',id)).filter(Boolean):[t]);for(const x of L){const k=this.kind(x);if(k.blood)n.blood=true;if(k.urine)n.urine=true}}return n},
+  sync(st){if(!st||!Array.isArray(st.items))return;st._auto=st._auto||{};st._off=st._off||{};const first=!st._seen;st._seen=true;const n=this.need(st.items);
+    for(const [k] of this.K){const it=this.item(k);if(!it)continue;const has=st.items.findIndex(i=>i.testId===it.id);
+      if(first&&st.items.length&&has<0&&n[k]){st._off[k]=true;continue}
+      if(st._auto[k]&&has<0&&n[k])st._off[k]=true;
+      if(n[k]&&has<0&&!st._off[k]){st.items.push({testId:it.id,code:it.code,name:it.name,deptId:it.deptId,price:num(it.price),pkgIds:null,auto:k});st._auto[k]=true}
+      else if(!n[k]&&has>=0&&st.items[has].auto===k){st.items.splice(has,1);st._auto[k]=false;st._off[k]=false}
+      else if(has>=0)st._auto[k]=true}}};
+{const _d=BillForm.drawItems;BillForm.drawItems=function(){try{if(this.st)AUTOSMP.sync(this.st)}catch(e){console.warn('autosmp',e)}return _d.apply(this,arguments)}}
+/* Settings → Billing */
+{const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{if($('#as_card',el))return;const anchor=$('#st_autopay',el)||$('#st_bns',el)||[...el.querySelectorAll('.card')].find(c=>/Billing|Bill no|Invoice/i.test((c.querySelector('.ch')||{}).textContent||''));if(!anchor)return;const card=anchor.closest?anchor.closest('.card')||anchor:anchor;
+   const c=AUTOSMP.cfg();const tests=DB.all('tests').filter(t=>t.active!==false).sort((a,b)=>String(a.name).localeCompare(b.name));
+   const row=([k,t,dn])=>{const cur=c[k].testId||((AUTOSMP.K.find(x=>x[0]===k)[5]&&tests.find(x=>AUTOSMP.K.find(y=>y[0]===k)[5].test(x.name)))||{}).id||'';
+     return `<div class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:8px"><label class="chk" style="min-width:250px"><input type="checkbox" data-aso="${k}"${c[k].on?' checked':''}> <b>${t}</b> in the bill → add by itself</label>${fld('Charge to add',`<select data-ast="${k}" style="min-width:300px"><option value="">${esc(dn)} (made by the software)</option>${tests.map(x=>`<option value="${esc(x.id)}"${x.id===cur?' selected':''}>${esc(x.code)} — ${esc(x.name)} (Tk ${money(x.price)})</option>`).join('')}</select>`)}</div>`};
+   card.insertAdjacentHTML('afterend',`<div class="card" id="as_card"><div class="ch">💉 Sample items added by themselves</div><div class="muted" style="font-size:12.5px">When a blood test (CBC, sugar, lipid, hormone, serology …) is put in New Bill, the needle / vacutainer charge comes by itself once; when a urine test (Urine R/M/E, pregnancy test …) is put, the urine container comes by itself. Removing the last such test removes it too; it can also be removed by hand with ✕. The test's "Sample" in Test Setup decides it, otherwise its department and name.</div>${AUTOSMP.K.map(row).join('')}</div>`);
+   const save=()=>{const o={};AUTOSMP.K.forEach(([k])=>{o[k]={on:$(`[data-aso="${k}"]`,el).checked,testId:$(`[data-ast="${k}"]`,el).value}});setSet({autoSmp:o});toast('Saved')};
+   $$('[data-aso],[data-ast]',el).forEach(x=>x.onchange=save)}catch(e){console.warn(e)}}}
+{const n=['New Bill: a blood test adds the Vacutainer Tube / Butterfly / Needle charge (Tk 100) by itself, once per bill; a urine test (Urine R/M/E, urine pregnancy test …) adds the Urine Container (Tk 20) by itself - removing the last such test removes it, and ✕ removes it by hand; set the items and their price in Settings → Billing → "Sample items added by themselves"'];
+ const e=CHANGELOG.find(x=>x.v==='2.26.1');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.1',d:'2026-12-14',n})}
 
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
