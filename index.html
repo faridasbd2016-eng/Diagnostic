@@ -12426,8 +12426,9 @@ ${P}{--bg:${T.bg};--acc:${T.acc};--acc2:${T.acc2};--accl:${T.accL};--pri:${T.pri
 ${P} header.top{background:${T.hdr}!important;color:${T.hdrFg}!important;border-bottom-color:${T.ribBd}!important}
 ${P} header.top .brandmini b,${P} header.top h2,${P} header.top .clock,${P} header.top .clock b,${P} header.top .um b,${P} header.top #bell{color:${T.hdrFg}!important}
 ${P} header.top .brandmini small,${P} header.top .um small,${P} header.top .sync span{color:${T.hdrMut}!important}
-${P} header.top .gs{background:${T.srch}!important;border-color:${T.ribBd}!important}${P} header.top .gs input{background:transparent!important;color:${T.srchFg}!important}${P} header.top .gs input::placeholder{color:${T.hdrMut}!important;opacity:.9}${P} header.top .gs svg{stroke:${T.hdrMut}!important}
-${P} .blogo,${P} header.top .av{background:${T.logo}!important;color:#fff!important}
+${P} header.top .gs{background:transparent!important}${P} header.top .gs input{background:${T.srch}!important;border-color:${T.ribBd}!important;color:${T.srchFg}!important}${P} header.top .gs input::placeholder{color:${T.hdrMut}!important;opacity:.9}${P} header.top .gs svg{stroke:${T.hdrMut}!important}
+${P} .blogo:not(:has(img)),${P} header.top .av:not(:has(img)):not([style*="url("]){background:${T.logo}!important;color:#fff!important}
+${P} .blogo:has(img){background:#ffffff!important}
 ${P} .ribbon{background:${T.rib}!important;border-color:${T.ribBd}!important}
 ${P} #rtabs a{color:${T.tab}!important;background:transparent!important}
 ${P} #rtabs a.on{background:${T.tabOn}!important;color:${T.tabOnFg}!important;box-shadow:inset 0 3px 0 ${T.tabBar}!important}
@@ -12580,6 +12581,7 @@ const AUTOSMP={K:[['blood','Blood test','Vacutainer Tube / Butterfly / Needle','
  const e=CHANGELOG.find(x=>x.v==='2.26.1');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.1',d:'2026-12-14',n})}
 
 {const n=['P.Summary and Due List: the whole table fits the screen again - no side scrolling; long names and test lists go to the next line; every cell has a dark border like a printed statement; the grand total is never cut'];const e=CHANGELOG.find(x=>x.v==='2.26.2');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.2',d:'2026-12-14',n})}
+{const n=['Themes: the company logo at the top left is no longer cut or framed with the theme colour - it shows as it is in every theme'];const e=CHANGELOG.find(x=>x.v==='2.26.3');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.3',d:'2026-12-14',n})}
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>
