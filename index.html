@@ -9279,7 +9279,8 @@ function margins(k,d){const s=S();const sm=d.w<160;const isRep=k==='path'||k==='
   const top=s.pmTop===undefined||s.pmTop===''?(sm?5:8):num(s.pmTop);const bot=s.pmBot===undefined||s.pmBot===''?(sm?5:8):num(s.pmBot);
   const fm=Math.max(5,num(s.fileMargin===undefined?25:s.fileMargin));
   const useFile=!d.land&&!sm&&d.w>=200&&((isRep&&s.fileRep!==false)||(!isRep&&!!s.fileAll));
-  return {L:useFile?fm:side,R:side,T:top,B:bot}}
+  const c5=!d.land&&d.w>=155&&d.w<=170&&d.h>=220&&d.h<=235?(s.c5Top===undefined||s.c5Top===''?8:num(s.c5Top)):0;
+  return {L:useFile?fm:side,R:side,T:top+c5,B:bot}}
 /* ---------- letterhead & footer (plain paper) ---------- */
 function brandS(){const s0=S();if(!((Print._kind==='phs'||Print._ph)&&s0.phName))return s0;return {...s0,name:s0.phName,nameBn:s0.phNameBn||'',tagline:s0.name?'A unit of '+s0.name:'',address:s0.phAddr||s0.address,phone:s0.phPhone||s0.phone,email:s0.phEmail||s0.email,logo:s0.phLogo||s0.logo,regNo:s0.phDL?'DL '+s0.phDL:s0.regNo}}
 function lhHtml(cmp){const s=brandS();let lz=70;try{lz=Math.max(40,Math.min(110,num(logoCfg().pz)||70))}catch(e){}
@@ -11102,13 +11103,13 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   const bad=[...box.querySelectorAll('input')].filter(i=>i.offsetParent!==null&&i.value!==''&&(VIN.kind(i.id)||i.type==='email'||i.id==='wz_e')&&!VIN.mark(i));
   if(bad.length){e.stopImmediatePropagation();e.preventDefault();bad[0].focus();toast(VIN.why(bad[0])?('Please correct: '+VIN.why(bad[0])):'Please correct the red box','err')}},true);
 {const _s=BillForm.save;BillForm.save=async function(){const st=this.st;try{const p=$('#bf_phone');if(st&&!st.addTo&&p&&$('#bf_name')&&!st.saved&&!st.busy){p.value=VIN.ph(p.value);const v=p.value;
-    if(v===''){if(S().phoneReq!==false&&!st.edit){toast('Enter the mobile number (11 digits)','err');p.focus();return}}
+    if(v===''){if(S().phoneMust===true&&!st.edit){toast('Enter the mobile number','err');p.focus();return}}
     else if(!VIN.ok(v)){VIN.mark(p);p.focus();const m=Modal.open('⚠ Mobile number is not correct',`<p style="margin:2px 0 6px">You typed <b>${v.length} digit(s)</b>: <b style="font-size:16px;letter-spacing:1px">${esc(v)}</b></p><p style="margin:0">A mobile number has <b>11 digits</b> and starts with <b>01</b> (for example 01712345678).</p>`,{w:'sm',focus:false,foot:'<button class="btn btn-a" data-ok>OK</button>'});const cl=()=>{Modal.close(m);setTimeout(()=>{p.focus();p.select&&p.select()},30)};$('[data-ok]',m).onclick=cl;m._onEsc=cl;setTimeout(()=>{const o=$('[data-ok]',m);o&&o.focus()},40);return}
     const nm=$('#bf_name').value.trim();if(nm&&!/\p{L}/u.test(nm)){toast('Enter a correct patient name','err');$('#bf_name').focus();return}}}catch(e){console.warn(e)}
   return _s.apply(this,arguments)}}
 {const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{const ap=$('#st_ap',el);if(!ap||$('#st_phr',el))return;
-    (ap.closest('label')||ap).insertAdjacentHTML('afterend',`<label class="chk"><input type="checkbox" id="st_phr"${S().phoneReq!==false?' checked':''}> New Bill: mobile number is required (11 digits, starts with 01)</label>`);
-    const b=$('#st_save'),orig=b&&b.onclick;if(b)b.onclick=async()=>{const v=$('#st_phr',el).checked;await (orig&&orig());const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',phoneReq:v})}}catch(e){console.warn(e)}}}
+    (ap.closest('label')||ap).insertAdjacentHTML('afterend',`<label class="chk"><input type="checkbox" id="st_phr"${S().phoneMust===true?' checked':''}> New Bill: mobile number is required (11 digits, starts with 01)</label>`);
+    const b=$('#st_save'),orig=b&&b.onclick;if(b)b.onclick=async()=>{const v=$('#st_phr',el).checked;await (orig&&orig());const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',phoneMust:v})}}catch(e){console.warn(e)}}}
 CHANGELOG.unshift({v:'2.17.0',d:'2026-12-13',n:['Whole software: each box takes only what belongs there - mobile / phone: numbers only, at most 11 digits (+880 is changed to 0); person names: letters only; age: Years up to 150, Months up to 11, Days up to 31; every number / money box: numbers only, no e, + or minus, and not above its maximum; NID / passport: letters and numbers; e-mail is checked','Every Save button: a wrong mobile number, phone or e-mail in the form is shown in red with the reason and the save is stopped','Mobile number check: while typing it shows how many digits are still needed; on Save a short or wrong number (not 11 digits, not starting with 01) is stopped with a clear message','Settings → New Bill: mobile number is required (on by default) - can be turned off for patients without a phone']});
 /* ===================== v2.18.0 / v2.19.0 — panel-select page: premium panel icons + a realistic street with the diagnostic complex ===================== */
 /* icon: [gradient from, gradient to, duotone svg (white strokes, soft white fills)] */
@@ -11475,6 +11476,347 @@ function stampFit(o){const {avail}=pageMM(o);const tail='  ·  '+STAMP_RIGHT;con
 /* never cut: the line may go to a second line when the paper is narrow */
 CHANGELOG.unshift({v:'2.22.1',d:'2026-12-14',n:['Every print: the bottom line (center name · Printed by · date · Page x of y · Powered by AMAZ ERP Solution) now fits the paper - the size is worked out from the real paper width (Envelope C5, Half Letter, A5, POS, A4, Letter, landscape); on very small paper it becomes shorter or goes on two lines instead of being cut']});
 CHANGELOG.unshift({v:'2.22.2',d:'2026-12-14',n:['Every print: the bottom line is now short - only "Printed by: name (role) · date and time · Powered by AMAZ ERP Solution" (the center name and the page number are removed); it is never cut - on narrow paper like Envelope C5 it goes to a second line instead']});
+/* ===================== v2.23.0 — screen size, menu bar fix, P.O picker, free phone number, C5 top space, import from MEDISpa ===================== */
+/* ---- 1) the menu bar never pushes the page sideways on short screens; mouse wheel scrolls it ---- */
+document.head.insertAdjacentHTML('beforeend',`<style id="v223_css">
+@media(max-height:820px){#nav.rbody{overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin}#nav.rbody::-webkit-scrollbar{display:block!important;height:5px}#nav.rbody::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:4px}}
+html,body{overflow-x:hidden}
+html.uz #app{zoom:var(--uz);height:calc(100vh / var(--uz))!important}
+html.uz .mainw{height:calc(100vh / var(--uz))!important}
+html.uz #main{max-width:calc(100vw / var(--uz))}
+html.uz .twrap{max-height:calc(100vh / var(--uz) - 265px)}
+html.uz .mback .modal{zoom:var(--uz)}
+html.uz .mback .mb{max-height:calc(100vh / var(--uz) - 190px)}
+#uzb{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:3px 8px;font-weight:800;font-size:13px;cursor:pointer;color:#0f766e;margin-right:6px;line-height:1.2}
+#uzb:hover{background:#f0fdfa}
+#uzp{position:fixed;z-index:9999;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.18);padding:12px;width:250px;font-size:13px}
+#uzp .r{display:flex;align-items:center;gap:6px;margin:8px 0}#uzp .r button{flex:none;width:34px;height:32px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;font-size:18px;font-weight:800;cursor:pointer}
+#uzp .r b{flex:1;text-align:center;font-size:18px}#uzp .g{display:flex;flex-wrap:wrap;gap:5px}#uzp .g button{border:1px solid #cbd5e1;border-radius:7px;background:#fff;padding:4px 8px;cursor:pointer;font-size:12px}#uzp .g button.on{background:#0f766e;color:#fff;border-color:#0f766e}
+.bfc #bf_poi{width:100%}
+</style>`);
+document.addEventListener('wheel',e=>{const n=e.target.closest&&e.target.closest('#nav.rbody');if(!n||n.scrollWidth<=n.clientWidth+2||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;n.scrollLeft+=e.deltaY;e.preventDefault()},{passive:false});
+/* the page itself must never stay scrolled sideways */
+setInterval(()=>{const d=document.scrollingElement||document.documentElement;if(d&&d.scrollLeft)d.scrollLeft=0},1500);
+
+/* ---- 2) screen size (text size) for this computer: 90% … 150% ---- */
+const UZ={K:'amazdiag_uz',get(){const v=parseFloat(localStorage.getItem(this.K)||'1');return v>=0.8&&v<=1.6?v:1},
+  set(v){v=Math.round(Math.max(0.8,Math.min(1.6,v))*100)/100;try{localStorage.setItem(this.K,String(v))}catch(e){}this.apply();try{if(BillForm.st&&BillForm.fit)setTimeout(()=>BillForm.fit(),60)}catch(e){}},
+  apply(){const v=window.innerWidth<=860?1:this.get();const h=document.documentElement;h.style.setProperty('--uz',v);h.classList.toggle('uz',v!==1);const b=document.getElementById('uzb');if(b)b.title='Screen size '+Math.round(v*100)+'% (click to change)'},
+  pop(btn){let p=document.getElementById('uzp');if(p){p.remove();return}const r=btn.getBoundingClientRect();p=document.createElement('div');p.id='uzp';
+    const draw=()=>{const v=this.get();p.innerHTML=`<div style="font-weight:800;margin-bottom:2px">Screen size (this computer)</div><div class="muted" style="font-size:11.5px">Makes every page, the text and the boxes bigger or smaller. Only this computer changes.</div>
+      <div class="r"><button data-z="-">−</button><b>${Math.round(v*100)}%</b><button data-z="+">+</button></div>
+      <div class="g">${[0.9,1,1.1,1.2,1.25,1.3,1.4,1.5].map(x=>`<button data-v="${x}" class="${Math.abs(x-v)<0.001?'on':''}">${Math.round(x*100)}%</button>`).join('')}</div>`};
+    draw();document.body.appendChild(p);p.style.top=Math.round(r.bottom+6)+'px';p.style.left=Math.max(8,Math.min(innerWidth-262,Math.round(r.right-250)))+'px';
+    p.onclick=e=>{const z=e.target.closest('[data-z]'),q=e.target.closest('[data-v]');if(z)this.set(this.get()+(z.dataset.z==='+'?0.05:-0.05));else if(q)this.set(+q.dataset.v);else return;draw()};
+    setTimeout(()=>{const cl=e=>{if(!p.contains(e.target)&&e.target!==btn){p.remove();document.removeEventListener('mousedown',cl,true)}};document.addEventListener('mousedown',cl,true)},0)},
+  btn(){if(document.getElementById('uzb'))return;const s=document.getElementById('syncSt');if(!s||!s.parentElement)return;const b=document.createElement('button');b.id='uzb';b.type='button';b.textContent='Aa';b.onclick=()=>this.pop(b);s.parentElement.insertBefore(b,s);this.apply()}};
+UZ.apply();window.addEventListener('resize',()=>UZ.apply());
+setInterval(()=>{if(Auth.user)UZ.btn()},1000);
+document.addEventListener('keydown',e=>{if(!e.ctrlKey||!e.altKey)return;if(e.key==='='||e.key==='+'){e.preventDefault();UZ.set(UZ.get()+0.05);toast('Screen size '+Math.round(UZ.get()*100)+'%')}else if(e.key==='-'){e.preventDefault();UZ.set(UZ.get()-0.05);toast('Screen size '+Math.round(UZ.get()*100)+'%')}else if(e.key==='0'){e.preventDefault();UZ.set(1);toast('Screen size 100%')}},true);
+
+/* ---- 3) mobile / phone number: no restriction any more (any number, any length); "required" is off unless turned on in Settings ---- */
+VIN.MOB.length=0;VIN.TEL.length=0;VIN.DIG.length=0;VIN.ok=()=>true;VIN.ph=v=>String(v??'').trim();
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('vbad')&&!VIN.why(t))VIN.hint(t,'')},true);
+
+/* ---- 4) New Bill: P.O works like Refd. By and Media - type to search, Enter picks it ---- */
+{const _m=BillForm.mount;BillForm.mount=function(el,p={}){const r=_m.apply(this,arguments);try{const sel=$('#bf_po',el);if(!sel||$('#bf_poi',el))return r;
+    const inp=document.createElement('input');inp.id='bf_poi';inp.placeholder='Self';inp.autocomplete='off';sel.insertAdjacentElement('afterend',inp);sel.style.display='none';
+    const nm=()=>sel.value?partyName(sel.value)||'':'';let last=sel.value;inp.value=nm();
+    const setSel=v=>{sel.value=v;last=v;sel.dispatchEvent(new Event('change',{bubbles:true}))};
+    typedPicker(inp,['P.O'],x=>{inp.value=x.name;setSel(x.id)},()=>{if(sel.value)setSel('')});
+    inp.addEventListener('blur',()=>setTimeout(()=>{if(!inp.value.trim()&&sel.value)setSel('');else inp.value=nm()},200));
+    if(sel.disabled){inp.disabled=true;inp.style.background='#f1f5f9'}
+    const tick=setInterval(()=>{if(!inp.isConnected){clearInterval(tick);return}if(sel.value!==last&&document.activeElement!==inp){last=sel.value;inp.value=nm()}if(sel.disabled&&!inp.disabled){inp.disabled=true;inp.style.background='#f1f5f9'}},300)}catch(e){console.warn(e)}return r}}
+
+/* ---- 5) Envelope C5 and other envelope-size paper: more space at the top (printers feed envelopes a little higher) ---- */
+Object.assign(DEF_SET,{c5Top:8});
+
+{const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{const ph=$('#st_phr',el);if(ph){const l=ph.closest('label');if(l)l.lastChild.textContent=' New Bill: mobile number must be given (any number is accepted)'}
+    const bns=$('#st_bns',el);if(!bns||$('#st_c5t',el))return;const v=S().c5Top;
+    (bns.closest('label,.f')||bns).insertAdjacentHTML('afterend',fld('Envelope C5 paper: extra space at the top (mm)',`<input id="st_c5t" type="number" min="0" max="40" step="1" value="${esc(v===undefined||v===''?8:v)}">`));
+    const b=$('#st_save'),orig=b&&b.onclick;if(b)b.onclick=async()=>{const x=$('#st_c5t',el).value;await (orig&&orig());const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',c5Top:x===''?8:Math.max(0,Math.min(40,num(x)))})}}catch(e){console.warn(e)}}}
+/* ---- 6) Import the old software's data (MEDISpa PostgreSQL backup .sql) - adds patients, bills, payments, reports, doctors, media, P.O and tests; nothing here is changed or removed ---- */
+const MSI={
+  WANT:['patients','investigation_billings','investigation_billing_services','investigation_billing_transactions','tests','test_groups','doctors','media_people','promotion_officers','users','lab_reports','lab_report_results','pathology_report_settings','pathology_report_setting_details','investigation_billing_media_comissions'],
+  GRP:{4:'dep_histo',5:'dep_imm',6:'dep_mol',7:'dep_imm',8:'dep_ct',9:'dep_mri',10:'dep_usg',11:'dep_xr',12:'dep_xr',13:'dep_xr',14:'dep_usg',15:'dep_misc',16:'dep_card',17:'dep_card',18:'dep_card',19:'dep_card',20:'dep_card',21:'dep_endo',22:'dep_endo',23:'dep_endo',24:'dep_endo',25:'dep_endo',26:'dep_neuro',27:'dep_neuro',28:'dep_neuro',29:'dep_misc',30:'dep_misc',1:'dep_bio',2:'dep_mic',3:'dep_hem',32:'dep_cp',33:'dep_cp',34:'dep_cp',35:'dep_hem',36:'dep_imm',37:'dep_card',38:'dep_hor'},
+  unesc(v){if(v==='\\N')return null;if(v.indexOf('\\')<0)return v;return v.replace(/\\(\d{1,3}|.)/g,(m,c)=>c==='n'?'\n':c==='t'?'\t':c==='r'?'\r':c==='b'?'\b':c==='f'?'\f':c==='v'?'\v':/^\d+$/.test(c)?String.fromCharCode(parseInt(c,8)):c)},
+  /* reads only the tables we need from the pg_dump text */
+  parse(txt){if(!/PostgreSQL database dump/.test(txt.slice(0,400)))throw new Error('This is not a PostgreSQL backup (.sql) file');
+    if(!/COPY public\.investigation_billings \(/.test(txt))throw new Error('This backup has no MEDISpa billing data (investigation_billings)');
+    const T={},re=/\nCOPY public\.(\w+) \(([^)]*)\) FROM stdin;\n/g;let m;
+    while((m=re.exec(txt))){const name=m[1];if(!this.WANT.includes(name))continue;const st=re.lastIndex;let en=txt.indexOf('\n\\.\n',st-1);if(en<0)en=txt.length;
+      const cols=m[2].split(', ').map(x=>x.replace(/"/g,''));const body=txt.slice(st,en+1);const rows=[];
+      if(body.trim()){for(const ln of body.split('\n')){if(!ln)continue;const f=ln.split('\t');const o={};for(let i=0;i<cols.length;i++)o[cols[i]]=this.unesc(f[i]===undefined?'\\N':f[i]);rows.push(o)}}
+      T[name]=rows;re.lastIndex=en}
+    this.WANT.forEach(k=>{if(!T[k])T[k]=[]});return T},
+  n(v){return String(v||'').toLowerCase().replace(/<[^>]*>/g,'').replace(/[^a-z0-9ঀ-৿]/g,'')},
+  ts(v){if(!v)return 0;const t=Date.parse(String(v).replace(' ','T'));return isNaN(t)?0:t},
+  d(v){return v?String(v).slice(0,10):''},
+  txt(h){return String(h||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/p>\s*<p[^>]*>/gi,'\n').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/\n{3,}/g,'\n\n').trim()},
+  /* works out every record; nothing is written yet */
+  plan(T,opt={}){const P={add:{referrers:[],tests:[],patients:[],bills:[],payments:[],results:[]},same:{doctor:0,media:0,po:0,test:0,patient:0},skip:0,renum:[],warn:[],chk:{bad:0}};
+    const by=(a,k='id')=>{const o={};a.forEach(r=>o[r[k]]=r);return o};
+    const U={};T.users.forEach(u=>U[u.id]=u.name||'');
+    const refs=DB.all('referrers');const refBy=(type,name)=>{const k=this.n(name);if(!k)return null;return refs.find(x=>(x.type||'Doctor')===type&&this.n(x.name)===k)||null};
+    const mapR=(rows,type,pre,key)=>{const M={};rows.forEach(r=>{const ex=refBy(type,r.name);if(ex){M[r.id]=ex.id;P.same[key]++;return}const id=pre+r.id;M[r.id]=id;
+        if(!DB.get('referrers',id))P.add.referrers.push({id,name:String(r.name||'').trim(),type,degree:'',phone:String(r.phone||'').trim(),address:String(r.address||'').trim(),ctype:'pct',rate:0,drates:{},active:String(r.status)!=='0',created:this.ts(r.created_at)||Date.now(),src:'MEDISpa'})});return M};
+    const RD=mapR(T.doctors,'Doctor','ms_d','doctor'),RM=mapR(T.media_people,'Media','ms_m','media'),RP=mapR(T.promotion_officers,'P.O','ms_p','po');
+    const D=by(T.doctors),M=by(T.media_people);
+    /* tests */
+    const deps=new Set(DB.all('departments').map(x=>x.id));const tests=DB.all('tests');const tByName={},tByCode={};tests.forEach(t=>{tByName[this.n(t.name)]=t;if(t.code)tByCode[String(t.code).toLowerCase()]=t});
+    const used=new Set(T.investigation_billing_services.map(s=>s.test_id));
+    const PS=by(T.pathology_report_settings),PD={};T.pathology_report_setting_details.forEach(x=>{(PD[x.pathology_setting_id]=PD[x.pathology_setting_id]||[]).push(x)});
+    const setOfTest={};T.pathology_report_settings.forEach(s=>{if(s.test_id&&!setOfTest[s.test_id])setOfTest[s.test_id]=s.id});
+    const paramsOf=tid=>{const sid=setOfTest[tid];if(!sid)return [];return (PD[sid]||[]).sort((a,b)=>num(a.report_order)-num(b.report_order)).map(x=>({n:String(x.test_parameter||'').trim(),u:String(x.result_unit||'').trim(),r:this.txt(x.normal_value)}))};
+    const TM={},TD={};
+    T.tests.forEach(t=>{const sn=String(t.short_name||'').trim();const ex=tByName[this.n(t.name)]||(sn.length>1&&tByCode[sn.toLowerCase()]&&this.n(tByCode[sn.toLowerCase()].name).slice(0,6)===this.n(t.name).slice(0,6)?tByCode[sn.toLowerCase()]:null);
+      if(ex){TM[t.id]=ex.id;TD[t.id]=ex.deptId;P.same.test++;return}
+      const act=String(t.status)!=='0';if(!used.has(t.id)&&!(opt.allTests&&act))return;
+      const dep=this.GRP[t.group_id]&&deps.has(this.GRP[t.group_id])?this.GRP[t.group_id]:(deps.has('dep_misc')?'dep_misc':[...deps][0]);const id='ms_t'+t.id;TM[t.id]=id;TD[t.id]=dep;
+      if(!DB.get('tests',id))P.add.tests.push({id,code:(sn.length>1&&sn.length<=12?sn:'M'+(t.code||t.id)).toUpperCase(),name:String(t.name||'').trim(),deptId:dep,price:num(t.rate),sample:'',params:paramsOf(t.id),active:!!(opt.allTests&&act),cons:[],src:'MEDISpa'})});
+    /* patients */
+    const pats=DB.all('patients');const pKey={};pats.forEach(p=>{const k=String(p.phone||'').replace(/\D/g,'')+'|'+this.n(p.name);if(k.length>2)pKey[k]=p});
+    const sexOf=g=>/^f/i.test(g||'')?'F':/^m/i.test(g||'')?'M':g?'O':'M';
+    const PM={};
+    T.patients.forEach(r=>{const k=String(r.phone||'').replace(/\D/g,'')+'|'+this.n(r.name);const ex=String(r.phone||'').trim()&&pKey[k];const ay=num(r.age_years)||'',am=num(r.age_months)||'',ad=num(r.age_days)||'';
+      const addr=[r.present_village,r.present_post,r.present_upazila,r.present_district].filter(Boolean).join(', ')||[r.permanent_village,r.permanent_upazila,r.permanent_district].filter(Boolean).join(', ');
+      const rec={id:'ms_pa'+r.id,pid:String(r.p_id||'').trim()||('MS'+r.id),name:String(r.name||'').trim(),phone:String(r.phone||'').trim(),age:'',ageU:'Y',sex:sexOf(r.gender),ay,am,ad,address:addr,created:this.ts(r.created_at)||Date.now(),date:this.d(r.created_at),src:'MEDISpa'};
+      if(r.dob)rec.dob=this.d(r.dob);
+      if(ex){PM[r.id]={id:ex.id,pid:ex.pid,name:ex.name,phone:ex.phone,age:ex.age??'',ageU:ex.ageU||'Y',sex:ex.sex||rec.sex,ay:ex.ay??ay,am:ex.am??am,ad:ex.ad??ad,address:ex.address||addr};P.same.patient++;return}
+      PM[r.id]={id:rec.id,pid:rec.pid,name:rec.name,phone:rec.phone,age:'',ageU:'Y',sex:rec.sex,ay,am,ad,address:addr};if(!DB.get('patients',rec.id))P.add.patients.push(rec)});
+    /* bills, payments */
+    const SV={},TX={},MC={};T.investigation_billing_services.forEach(s=>(SV[s.invistigation_bill_id]=SV[s.invistigation_bill_id]||[]).push(s));
+    T.investigation_billing_transactions.forEach(x=>(TX[x.invistigation_bill_id]=TX[x.invistigation_bill_id]||[]).push(x));
+    T.investigation_billing_media_comissions.forEach(x=>{MC[x.bill_id]=num(MC[x.bill_id])+num(x.commission)});
+    const nos=new Set();DB.all('bills').forEach(b=>{if(!String(b.id).startsWith('ms_b'))nos.add(String(b.no))});
+    const rnd=()=>Math.random().toString(36).slice(2,8);const BM={};
+    T.investigation_billings.sort((a,b)=>num(a.id)-num(b.id)).forEach(b=>{const id='ms_b'+b.id;const pat=PM[b.patient_id];
+      if(!pat){P.warn.push('Bill '+b.bill_id+': patient not found - skipped');return}
+      let no=String(b.bill_id||'').trim()||('MS'+b.id);if(nos.has(no)){const nn=no+'-old';P.renum.push([no,nn]);no=nn}
+      BM[b.id]={id,no};if(DB.get('bills',id)){P.skip++;return}
+      const sv=(SV[b.id]||[]).sort((x,y)=>num(x.id)-num(y.id)),tx=(TX[b.id]||[]).sort((x,y)=>this.ts(x.created_at)-this.ts(y.created_at)||num(x.id)-num(y.id));
+      const items=sv.filter(s=>String(s.is_refunded)!=='1'&&String(s.is_refunded)!=='t').map(s=>{const tid=TM[s.test_id]||('ms_t'+s.test_id);const t=DB.get('tests',tid)||P.add.tests.find(x=>x.id===tid)||{};return {testId:tid,code:t.code||'',name:String(s.test_name||t.name||'').trim(),deptId:TD[s.test_id]||t.deptId||'dep_misc',price:r2(num(s.rate)*(num(s.qty)||1)),pkgIds:null}});
+      const aoc=r2(tx.reduce((a,x)=>a+num(x.aoc),0));const sub=r2(items.reduce((a,x)=>a+num(x.price),0));
+      const net=r2(Math.max(0,num(b.payable)-aoc));let disc=r2(num(b.discount));if(Math.abs(sub-disc-net)>0.5)disc=r2(Math.max(0,sub-net));
+      const dueDisc=tx.filter(x=>num(x.due_discount)>0).map(x=>({amt:r2(num(x.due_discount)),date:this.d(x.created_at),ts:this.ts(x.created_at),by:U[x.collected_by||x.saved_by]||'',ap:''}));
+      const dl=(sv.find(s=>s.delivery_date)||{}).delivery_date||'';const t0=this.ts(b.created_at)||this.ts(b.bill_date);
+      const bill={id,no,tok:rnd(),date:b.bill_date||this.d(b.created_at),ts:t0,by:U[b.saved_by]||'',byId:'',pat,refId:b.refd_by_id&&RD[b.refd_by_id]||'',refName:b.refd_by_id&&D[b.refd_by_id]?String(D[b.refd_by_id].name).trim():'Self',discAp:'',
+        mediaId:b.media_id&&RM[b.media_id]||'',poId:b.promotion_officer_id&&RP[b.promotion_officer_id]||'',mComm:r2(num(MC[b.id])),pComm:0,urg:0,corpId:'',corpName:'',items,sub,discPct:sub?r2(disc/sub*100):0,disc,vatPct:0,vatAmt:0,net,comm:0,
+        dlvDate:dl?String(dl).slice(0,10):'',dlvTime:dl&&String(dl).length>=16?String(dl).slice(11,16):'',note:String(b.remarks||'').trim(),discBy:'',cardNo:'',src:'MEDISpa'};
+      if(dueDisc.length)bill.dueDisc=dueDisc;
+      let paid=0;tx.forEach(x=>{const mode=b.payment_mode||'Cash',ts=this.ts(x.created_at)||t0,who=U[x.collected_by||x.saved_by]||'';
+        if(String(x.payment_type)==='1'&&num(x.paid)>0){P.add.payments.push({id:'ms_y'+x.id,billId:id,billNo:no,amount:r2(num(x.paid)),mode,date:this.d(x.created_at)||bill.date,ts,by:who,byId:'',type:'bill',src:'MEDISpa'});paid+=num(x.paid)}
+        if(num(x.due_collection)>0){P.add.payments.push({id:'ms_y'+x.id,billId:id,billNo:no,amount:r2(num(x.due_collection)),mode,date:this.d(x.created_at),ts,by:who,byId:'',type:'due',src:'MEDISpa'});paid+=num(x.due_collection)}});
+      paid=r2(paid);if(paid>net+0.5){const lx=tx.filter(x=>num(x.aoc)>0).pop()||tx[tx.length-1]||{};P.add.payments.push({id:'ms_yr'+b.id,billId:id,billNo:no,amount:-r2(paid-net),mode:'Cash',date:this.d(lx.created_at)||bill.date,ts:this.ts(lx.created_at)||t0,by:U[lx.collected_by]||'',byId:'',type:'refund',note:'Test refund (old software)',src:'MEDISpa'})}
+      const due=r2(Math.max(0,net-Math.min(paid,net)));if(Math.abs(due-num(b.due))>0.5)P.chk.bad++;
+      P.add.bills.push(bill)});
+    /* reports: lab results with their parameters; every other test of an old bill is kept as delivered so it does not wait as pending */
+    const LRB={};T.lab_reports.forEach(l=>(LRB[l.inv_id]=LRB[l.inv_id]||[]).push(l));const RES={};T.lab_report_results.forEach(x=>(RES[x.report_id]=RES[x.report_id]||[]).push(x));const PDi=by(T.pathology_report_setting_details);
+    const seen=new Set();
+    P.add.bills.forEach(bill=>{const oid=bill.id.slice(4);const done={};
+      (LRB[oid]||[]).forEach(l=>{const g={};(RES[l.id]||[]).forEach(x=>(g[x.report_setting_id]=g[x.report_setting_id]||[]).push(x));
+        Object.keys(g).forEach(sid=>{const s=PS[sid];if(!s)return;const tid=TM[s.test_id]||('ms_t'+s.test_id);const rows=g[sid].map(x=>{const dd=PDi[x.report_setting_details_id]||{};return {o:num(dd.report_order),g:0,n:String(dd.test_parameter||'').trim(),u:String(dd.result_unit||'').trim(),r:this.txt(dd.normal_value),lo:'',hi:'',flo:'',fhi:'',f:'',cl:'',ch:'',v:String(x.r_result??'').trim()}}).filter(x=>x.n||x.v).sort((a,b)=>a.o-b.o).map(({o,...x})=>x);
+          const at=this.ts(l.updated_at)||this.ts(l.created_at)||bill.ts;done[tid]={rows,comment:this.txt(l.comment),at}})});
+      bill.items.forEach(it=>{const rid=bill.id+'_'+it.testId;if(seen.has(rid))return;seen.add(rid);const d=done[it.testId];
+        const r={id:rid,billId:bill.id,testId:it.testId,testName:it.name,deptId:it.deptId,date:bill.date,ts:bill.ts,status:'delivered',deliveredAt:d?d.at:bill.ts,deliveredBy:'Old software',src:'MEDISpa'};
+        if(d){Object.assign(r,{rows:d.rows,rtype:'table',comment:d.comment,collectedAt:bill.ts,doneAt:d.at,doneBy:'Old software',verifiedAt:d.at,verifiedBy:'Old software'})}
+        P.add.results.push(r)})});
+    return P},
+  async write(P,prog){const order=['referrers','tests','patients','bills','payments','results'];let n=0;const all=order.reduce((a,c)=>a+P.add[c].length,0);
+    for(const c of order){const L=P.add[c];for(let i=0;i<L.length;i++){const r=L[i];if(!DB.get(c,r.id))DB.put(c,r);n++;if(n%400===0){prog&&prog(n,all);await new Promise(r=>setTimeout(r,0))}}}
+    prog&&prog(all,all);await DB.flush();return all},
+  WIPE:['patients','bills','payments','results','commPays','conPays','appointments','holds','reqs','rx','closings','sq','bin'],
+  async wipe(){const data={};COLS.forEach(c=>data[c]=DB.d[c]);download(`AMAZ_Diagnostic_Backup_before_import_${today()}.json`,JSON.stringify({app:'AMAZ_DIAGNOSTIC',ver:APP.ver,exported:Date.now(),by:Auth.user?Auth.user.name:'-',data}));
+    let n=0;for(const c of this.WIPE){if(!DB.d[c])continue;for(const id of Object.keys(DB.d[c])){const r=DB.d[c][id];if(r&&!r._d){DB.del(c,id);n++;if(n%500===0)await new Promise(z=>setTimeout(z,0))}}}
+    Object.keys(DB.meta).forEach(k=>{if(/^seqs?_/.test(k))delete DB.meta[k]});try{localStorage.removeItem(BNS.key)}catch(e){}try{Draft.clear()}catch(e){}
+    log('Data deleted before import',n+' records (bills, patients, payments, reports …)');await DB.flush();return n},
+  card(el){if(!Auth.user||Auth.user.role!=='admin'||$('#msi_card',el))return;
+    el.insertAdjacentHTML('beforeend',`<div class="card" id="msi_card"><div class="ch">📥 Bring data from the old software (MEDISpa backup .sql)</div>
+      <div class="muted" style="font-size:12.5px;line-height:1.6">Choose the old software's database backup (for example <b>db_backup_2026-12-14.sql</b>). It adds the old <b>patients, bills, payments and due collections, lab reports, doctors, media, P.O and tests</b>. Nothing in this software is changed or removed. Doctors, media, P.O, tests and patients that are already here (same name, same mobile) are used, not added again. Running it again with a newer backup adds only what is new.<br>
+      Old bill numbers stay the same. If a number is already used here, the old bill gets "-old" at the end (for example 26121-old). New bills continue after the last old number.<br>
+      Old commission payments to media and the old users / passwords are not brought.</div>
+      <label class="chk" style="margin-top:10px;padding:8px 10px;border:1.5px solid #fca5a5;border-radius:10px;background:#fef2f2;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="msi_wipe" checked style="margin-top:3px"><span><b style="color:#b91c1c">Delete the data now in this software first (test / trial data)</b><br><span style="font-size:12px">All bills, patients, payments, reports, doctor serials, prescriptions, held bills, requests and cash closings now here are deleted on every computer, then only the client's old data is brought in. Settings, users, tests, doctors / media / P.O, accounts and pharmacy stay. A backup of the current data is downloaded first.</span></span></label>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="msi_all"> Also add the old tests that are missing here as active tests (off = only the tests used in old bills, kept hidden from New Bill)</label>
+      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><input type="file" id="msi_f" accept=".sql,.txt"><button class="btn btn-o" id="msi_chk">🔍 Check the file</button><button class="btn btn-a" id="msi_go" disabled>📥 Import</button></div>
+      <div id="msi_out" style="margin-top:10px"></div></div>`);
+    let T=null,P=null;const out=$('#msi_out',el),go=$('#msi_go',el);
+    const show=()=>{const a=P.add;const tb=(k,v)=>`<tr><td>${k}</td><td class="r"><b>${v}</b></td></tr>`;
+      out.innerHTML=`<table class="tbl" style="max-width:560px"><thead><tr><th>Will be added</th><th class="r">Count</th></tr></thead><tbody>${tb('Patients',a.patients.length)}${tb('Bills',a.bills.length)}${tb('Payments / due collections / refunds',a.payments.length)}${tb('Test reports (results)',a.results.length)}${tb('Doctors / Media / P.O',a.referrers.length)}${tb('Tests',a.tests.length)}</tbody></table>
+       <div class="muted" style="font-size:12.5px;margin-top:6px">Already here, so used and not added again: ${P.same.doctor} doctors, ${P.same.media} media, ${P.same.po} P.O, ${P.same.test} tests, ${P.same.patient} patients.${P.skip?` ${P.skip} bills were imported before (skipped).`:''}</div>
+       ${P.renum.length?`<div class="alert w" style="margin-top:8px">${P.renum.length} old bill number(s) are already used here, so they get "-old": ${P.renum.slice(0,12).map(x=>esc(x[1])).join(', ')}${P.renum.length>12?' …':''}</div>`:''}
+       ${P.chk.bad?`<div class="muted" style="font-size:12px;margin-top:4px">${P.chk.bad} bill(s) had a due in the old software that did not match its payments; the due here is worked out from the payments.</div>`:''}
+       ${P.warn.length?`<div class="muted" style="font-size:12px;margin-top:4px">${P.warn.slice(0,5).map(esc).join('<br>')}</div>`:''}`;
+      go.disabled=!(a.bills.length||a.patients.length||a.referrers.length||a.tests.length)};
+    $('#msi_chk',el).onclick=async e=>{const f=$('#msi_f',el).files[0];if(!f)return toast('Choose the .sql backup file first','err');e.target.disabled=true;out.innerHTML='<span class="muted">Reading the file … (a big file takes some seconds)</span>';
+      try{await new Promise(r=>setTimeout(r,30));const txt=await f.text();T=this.parse(txt);P=this.plan(T,{allTests:$('#msi_all',el).checked});show()}catch(x){out.innerHTML=`<span class="err">${esc(x.message)}</span>`;console.warn(x)}e.target.disabled=false};
+    $('#msi_all',el).onchange=()=>{if(T){P=this.plan(T,{allTests:$('#msi_all',el).checked});show()}};
+    go.onclick=async()=>{if(!P)return;const a=P.add;if(!await ask(`Add ${a.bills.length} bills, ${a.patients.length} patients, ${a.payments.length} payments and ${a.results.length} reports from the old software? Take a backup first (Backup and Cloud). Nothing here is changed or removed.`,{ok:'Import'}))return;
+      const wipe=$('#msi_wipe',el).checked;if(wipe&&!await ask('The bills, patients, payments and reports now in this software will be DELETED on every computer before the import. A backup is downloaded first. Continue?',{danger:true,ok:'Delete and import'}))return;
+      go.disabled=true;$('#msi_chk',el).disabled=true;try{if(wipe){out.innerHTML='<div class="muted">Taking a backup and deleting the current data …</div>';await new Promise(r=>setTimeout(r,30));const w=await this.wipe();P=this.plan(T,{allTests:$('#msi_all',el).checked});out.innerHTML=`<div class="muted">${w} old records deleted. Importing …</div>`}
+        const n=await this.write(P,(i,t)=>{out.innerHTML=`<div class="muted">Saving … ${i} / ${t}</div>`});
+        log('Import from old software',`MEDISpa: ${a.bills.length} bills, ${a.patients.length} patients, ${a.payments.length} payments, ${a.results.length} reports, ${a.referrers.length} doctors/media/P.O, ${a.tests.length} tests`);
+        out.innerHTML=`<div class="alert s">✓ Done - ${wipe?'the old test data was deleted and ':''}${n} records added. ${P.renum.length?P.renum.length+' old bill number(s) got "-old". ':''}If cloud / Local Server is on, they are sent to the other computers now.</div>`;T=P=null;toast('Old software data imported')}catch(x){out.innerHTML=`<span class="err">${esc(x.message)}</span>`;$('#msi_chk',el).disabled=false}}}};
+{const _r=SCREENS.impx.render;SCREENS.impx.render=function(el,...a){const r=_r.call(this,el,...a);try{MSI.card(el)}catch(e){console.warn(e)}return r}}
+{const _r=SCREENS.backup.render;SCREENS.backup.render=function(el,...a){const r=_r.call(this,el,...a);try{MSI.card(el)}catch(e){console.warn(e)}return r}}
+CHANGELOG.unshift({v:'2.23.0',d:'2026-12-14',n:['Screen size: new "Aa" button at the top - make every page, the text and the boxes bigger (110%, 125%, 150% …) or smaller for this computer only (also Ctrl+Alt+Plus / Minus, Ctrl+Alt+0 = 100%)','Small / short monitors: the menu bar no longer pushes the page to the side (the center name was cut on the left) - the menu line scrolls by itself, also with the mouse wheel','Mobile number: no restriction any more - any number and any length is accepted; "mobile number must be given" is off unless turned on in Settings','New Bill: P.O works like Refd. By and Media - type a name, pick it with the arrow keys and Enter','Envelope C5 paper: extra space at the top (8 mm, can be changed in Settings) so the center name is not cut by the printer','Setup → Excel Import / Export (and Backup and Cloud): bring the old software\'s data (MEDISpa backup .sql) - patients, bills, payments, due collections, refunds, lab reports, doctors, media, P.O and tests; nothing here is changed and running it again adds only what is new']});
+/* ---- 7) Investigation Statements: one page with every bill statement (like the old software) ---- */
+{if(!MODS.find(m=>m.k==='invst')){const i=MODS.findIndex(m=>m.k==='psum');MODS.splice(i<0?MODS.length:i+1,0,{k:'invst',t:'Investigation Statements',g:'Main',ic:'invst'})}
+ IC.invst='<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/>';HINTS.invst='Every bill statement in one place: collection status, due, discount, P.O wise doctor income, P.O wise income summary, test-wise income and the test list - each can be printed or saved to Excel.';
+ Object.keys(DEF_PERMS).forEach(r=>{const L=DEF_PERMS[r];if(Array.isArray(L)&&L.includes('psum')&&!L.includes('invst'))L.push('invst')});
+ try{const P=S().perms;if(P&&typeof P==='object')Object.keys(P).forEach(r=>{const L=P[r];if(Array.isArray(L)&&L.includes('psum')&&!L.includes('invst'))L.push('invst')})}catch(e){}}
+const IST={
+  RP:[{k:'col',g:'Collection & Due',t:'Investigation Collection Status',d:'Bill by bill: paid, due collection, refund and status.'},
+      {k:'due',g:'Collection & Due',t:'Investigation Due Statement',d:'Bills that still have due.'},
+      {k:'disc',g:'Discount & Refund',t:'Investigation Discount Statement',d:'Discount on bills, discount at due collection and who gave it.'},
+      {k:'refund',g:'Discount & Refund',t:'Investigation Refund Statement',d:'Money given back (test refund / cancelled bill).'},
+      {k:'twi',g:'Income',t:'Test Wise Investigation Income',d:'Income for every test, department by department, with discount and due shared out.'},
+      {k:'pod',g:'Promotion Officer (P.O)',t:'P.O Wise Doctor Income Summary',d:'For each P.O: the doctors and their bills.'},
+      {k:'pos',g:'Promotion Officer (P.O)',t:'P.O Wise Income Summary',d:'For each P.O: total, discount, commission and actual collection.'},
+      {k:'tlist',g:'Tests',t:'Investigation Test List',d:'All tests with code, rate, specimen and parameters.'}],
+  LINK:[['psum','Income','Patient Test-wise Statement (P.Summary)','Tests billed, patient by patient.'],['testwise','Income','Test Wise (bill by bill)','Each test of each bill.'],['duelist','Collection & Due','Due List (collect due)','Click a bill to collect the due.'],['balance','Collection & Due','Balance Statement','Income, expense and cash / bank balance.'],['mytx','Collection & Due','My Transaction','Every receipt with user.'],['billrep','Income','Billing Reports','Doctor, media, P.O, user, department wise and more.']],
+  paid(b){return r2(Idx.paid(b.id))},
+  pays(b){const L=DB.all('payments').filter(p=>p.billId===b.id);return {bill:r2(sum(L.filter(p=>p.type==='bill'),p=>num(p.amount))),due:r2(sum(L.filter(p=>p.type==='due'),p=>num(p.amount))),ref:r2(-sum(L.filter(p=>num(p.amount)<0),p=>num(p.amount)))}},
+  dd(b){return r2(sum(b.dueDisc||[],x=>num(x.amt)))},
+  bills(st){return DB.all('bills').filter(b=>!b.cancelled&&b.date>=st.from&&b.date<=st.to&&(!st.ref||b.refId===st.ref)&&(!st.med||b.mediaId===st.med)&&(!st.po||b.poId===st.po)).sort((a,c)=>num(a.ts)-num(c.ts))},
+  rn(id){return id?(DB.get('referrers',id)||{}).name||'':''},
+  csv(name,cols,rows){const q=v=>{const s=String(v??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};download(name+'.csv','﻿'+[cols.map(c=>q(c.t)).join(',')].concat(rows.map(r=>cols.map(c=>q(r[c.k])).join(','))).join('\n'),'text/csv')},
+  /* print with department / group headings (English) */
+  gprint(R){const cs=R.cols;const td=(c,v)=>`<td class="${c.m?'r':''}">${esc(c.m&&v!==''&&v!=null&&!isNaN(v)?money(v):v??'')}</td>`;
+    const body=`${Print.head(true)}<div class="ttl"><span>${esc(R.title)}</span>${R.sub?`<div style="font-size:12px;margin-top:4px">${esc(R.sub)}</div>`:''}</div>
+     <table class="grid"><thead><tr>${cs.map(c=>`<th class="${c.m?'r':''}"${c.w?` width="${c.w}"`:''}>${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${R.groups.map(g=>`${g.name?`<tr><td colspan="${cs.length}" style="font-weight:800;background:#eef1f4">${esc(g.name)}</td></tr>`:''}${g.rows.map(r=>`<tr>${cs.map(c=>td(c,r[c.k])).join('')}</tr>`).join('')}${g.sub?`<tr style="font-weight:700">${cs.map(c=>td(c,g.sub[c.k]??'')).join('')}</tr>`:''}`).join('')||`<tr><td colspan="${cs.length}" class="c">No data found</td></tr>`}</tbody>
+     ${R.total?`<tfoot><tr style="font-weight:800">${cs.map(c=>td(c,R.total[c.k]??'')).join('')}</tr></tfoot>`:''}</table>
+     <div class="sig"><div><b>Prepared By</b></div><div><b>Checked By</b></div><div><b>Authorized Signature</b></div></div>${Print.foot()}`;
+    Print.go(body,{page:cs.length>8?'A4 landscape':'A4',margin:'9mm 10mm',title:R.title})},
+  /* every report gives: cols (screen + print), groups of rows, total */
+  build(k,st){const B=this.bills(st);const M=x=>r2(x);
+    if(k==='col'){const rows=B.map(b=>{const p=this.pays(b),due=r2(billDue(b));return {date:fmtD(b.date),no:b.no,id:b.id,name:b.pat.name,ph:b.pat.phone||'',tot:M(b.sub),disc:M(b.disc),net:M(b.net),ref:p.ref,paid:p.bill,dcol:p.due,due,refd:refLabel(b),po:this.rn(b.poId),med:this.rn(b.mediaId),stt:due>0?'Due':'Paid'}}).filter(r=>!st.stt||r.stt===st.stt);
+      const cols=[{t:'Date',k:'date'},{t:'Bill No',k:'no',bill:1},{t:'Name',k:'name'},{t:'Total',k:'tot',m:1},{t:'Discount',k:'disc',m:1},{t:'Net',k:'net',m:1},{t:'Refund',k:'ref',m:1},{t:'Paid',k:'paid',m:1},{t:'Due Collect',k:'dcol',m:1},{t:'Due',k:'due',m:1},{t:'Ref. Dr',k:'refd'},{t:'P.O',k:'po'},{t:'Media',k:'med'},{t:'Status',k:'stt'}];
+      return {cols,groups:[{rows}],total:this.tot(cols,rows,{date:'Total: '+rows.length+' bills'})}}
+    if(k==='due'){const rows=B.map(b=>{const p=this.pays(b);return {date:fmtD(b.date),no:b.no,id:b.id,name:b.pat.name,ph:b.pat.phone||'',tot:M(b.sub),disc:M(b.disc),net:M(b.net),paid:M(p.bill+p.due-p.ref),due:r2(billDue(b)),rem:b.note||''}}).filter(r=>r.due>0);
+      const cols=[{t:'Date',k:'date'},{t:'Bill No',k:'no',bill:1},{t:'Name',k:'name'},{t:'Phone',k:'ph'},{t:'Total',k:'tot',m:1},{t:'Discount',k:'disc',m:1},{t:'Net',k:'net',m:1},{t:'Paid',k:'paid',m:1},{t:'Due',k:'due',m:1},{t:'Remarks',k:'rem'}];
+      return {cols,groups:[{rows}],total:this.tot(cols,rows,{date:'Total: '+rows.length+' bills'})}}
+    if(k==='disc'){const rows=B.filter(b=>num(b.disc)>0).map(b=>{const p=this.pays(b),dd=this.dd(b);return {date:fmtD(b.date),no:b.no,id:b.id,name:b.pat.name,ph:b.pat.phone||'',tot:M(b.sub),disc:M(num(b.disc)-dd),dd,net:M(b.net),paid:p.bill,dcol:p.due,due:r2(billDue(b)),ref:p.ref,by:[b.discBy,...(b.dueDisc||[]).map(x=>x.ap||x.by)].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(', ')||'-'}});
+      const cols=[{t:'Date',k:'date'},{t:'Bill No',k:'no',bill:1},{t:'Name',k:'name'},{t:'Phone',k:'ph'},{t:'Total',k:'tot',m:1},{t:'Discount',k:'disc',m:1},{t:'Due Discount',k:'dd',m:1},{t:'Net',k:'net',m:1},{t:'Paid',k:'paid',m:1},{t:'Due Collect',k:'dcol',m:1},{t:'Due',k:'due',m:1},{t:'Refund',k:'ref',m:1},{t:'Discount By',k:'by'}];
+      return {cols,groups:[{rows}],total:this.tot(cols,rows,{date:'Total: '+rows.length+' bills'})}}
+    if(k==='refund'){const ids=new Set(B.map(b=>b.id));const rows=DB.all('payments').filter(p=>num(p.amount)<0&&p.date>=st.from&&p.date<=st.to&&p.billId).filter(p=>{const b=DB.get('bills',p.billId);return b&&(!st.ref||b.refId===st.ref)&&(!st.med||b.mediaId===st.med)&&(!st.po||b.poId===st.po)}).sort((a,c)=>num(a.ts)-num(c.ts)).map(p=>{const b=DB.get('bills',p.billId);return {date:fmtD(p.date),no:b.no,id:b.id,name:b.pat.name,ph:b.pat.phone||'',amt:r2(-num(p.amount)),why:p.note||(b.cancelled?'Bill cancelled':'Refund'),by:p.by||''}});
+      const cols=[{t:'Date',k:'date'},{t:'Bill No',k:'no',bill:1},{t:'Name',k:'name'},{t:'Phone',k:'ph'},{t:'Refund',k:'amt',m:1},{t:'Reason',k:'why'},{t:'By',k:'by'}];return {cols,groups:[{rows}],total:this.tot(cols,rows,{date:'Total: '+rows.length})}}
+    if(k==='twi'){const G=new Map();B.forEach(b=>{const sub=num(b.sub)||sum(b.items,x=>num(x.price))||1,due=r2(billDue(b));b.items.forEach(i=>{if(st.dept&&i.deptId!==st.dept)return;const sh=num(i.price)/sub;const dk=i.deptId||'';if(!G.has(dk))G.set(dk,new Map());const T=G.get(dk);const o=T.get(i.testId)||{name:i.name,n:0,amt:0,disc:0,due:0};o.n++;o.amt+=num(i.price);o.disc+=num(b.disc)*sh;o.due+=due*sh;T.set(i.testId,o)})});
+      const cols=[{t:'SL',k:'sl'},{t:'Test Name',k:'name'},{t:'Total Test',k:'n',m:0},{t:'Total Amount',k:'amt',m:1},{t:'Discount',k:'disc',m:1},{t:'Due',k:'due',m:1},{t:'Received Amount',k:'rec',m:1}];let sl=0;const all=[];
+      const groups=[...G].map(([dk,T])=>{const rows=[...T.values()].sort((a,c)=>String(a.name).localeCompare(c.name)).map(o=>({sl:++sl,name:o.name,n:o.n,amt:r2(o.amt),disc:r2(o.disc),due:r2(o.due),rec:r2(o.amt-o.disc-o.due)}));all.push(...rows);return {name:deptName(dk)||'Other',rows,sub:this.tot(cols,rows,{name:'Sub total'})}}).sort((a,c)=>String(a.name).localeCompare(c.name));
+      let ta=0,tdi=0,tdu=0;G.forEach(T=>T.forEach(o=>{ta+=o.amt;tdi+=o.disc;tdu+=o.due}));const tt=this.tot(cols,all,{name:'Overall total'});Object.assign(tt,{amt:r2(ta),disc:r2(tdi),due:r2(tdu),rec:r2(r2(ta)-r2(tdi)-r2(tdu))});return {cols,groups,total:tt}}
+    if(k==='pod'){const G=new Map();B.forEach(b=>{const pk=b.poId||'';if(!G.has(pk))G.set(pk,new Map());const D=G.get(pk);const dk=b.refId||'';const o=D.get(dk)||{name:dk?refLabel(b):'Self',n:0,tot:0,disc:0,net:0};o.n++;o.tot+=num(b.sub);o.disc+=num(b.disc);o.net+=num(b.net);D.set(dk,o)});
+      const cols=[{t:'Doctor Name',k:'name'},{t:'Total No',k:'n'},{t:'Total',k:'tot',m:1},{t:'Discount',k:'disc',m:1},{t:'Net Total',k:'net',m:1}];const all=[];
+      const groups=[...G].map(([pk,D])=>{const rows=[...D.values()].sort((a,c)=>c.net-a.net).map(o=>({name:o.name,n:o.n,tot:r2(o.tot),disc:r2(o.disc),net:r2(o.net)}));all.push(...rows);return {name:'P.O: '+(this.rn(pk)||'Self'),rows,sub:this.tot(cols,rows,{name:'Sub total'})}});
+      return {cols,groups,total:this.tot(cols,all,{name:'Grand total'})}}
+    if(k==='pos'){const G=new Map();B.forEach(b=>{const pk=b.poId||'';const o=G.get(pk)||{name:this.rn(pk)||'Self',n:0,tot:0,disc:0,net:0,mc:0,dc:0};o.n++;o.tot+=num(b.sub);o.disc+=num(b.disc);o.net+=num(b.net);o.mc+=num(b.mComm);o.dc+=num(b.comm);G.set(pk,o)});
+      const rows=[...G.values()].sort((a,c)=>c.net-a.net).map(o=>({name:o.name,n:o.n,tot:r2(o.tot),disc:r2(o.disc),net:r2(o.net),mc:r2(o.mc),dc:r2(o.dc),act:r2(o.net-o.mc-o.dc)}));
+      const cols=[{t:'Promotion Officer',k:'name'},{t:'Bills',k:'n'},{t:'Total',k:'tot',m:1},{t:'Discount',k:'disc',m:1},{t:'Net Total',k:'net',m:1},{t:'Media Commission',k:'mc',m:1},{t:'Doctor Commission',k:'dc',m:1},{t:'Actual Collection',k:'act',m:1}];
+      return {cols,groups:[{rows}],total:this.tot(cols,rows,{name:'Grand total'})}}
+    if(k==='tlist'){const T=DB.all('tests').filter(t=>(st.tact==='all'||(st.tact==='off'?t.active===false:t.active!==false))&&(!st.dept||t.deptId===st.dept));const cols=[{t:'SL',k:'sl'},{t:'Code',k:'code'},{t:'Test Name',k:'name'},{t:'Status',k:'stt'},{t:'Rate',k:'rate',m:1},{t:'Specimen',k:'smp'},{t:'Parameters',k:'par'}];let sl=0;
+      const groups=sortedDepts().map(d=>{const rows=T.filter(t=>t.deptId===d.id).sort((a,c)=>String(a.name).localeCompare(c.name)).map(t=>({sl:++sl,code:t.code||'',name:t.name,stt:t.active===false?'Inactive':'Active',rate:num(t.price),smp:t.sample||'',par:(t.params||[]).filter(p=>!p.g).map(p=>p.n).slice(0,8).join(', ')+((t.params||[]).length>8?' …':'')}));return {name:'Test Group: '+d.name,rows}}).filter(g=>g.rows.length);
+      return {cols,groups,total:null}}
+    return {cols:[],groups:[],total:null}},
+  tot(cols,rows,first){const o={...first};cols.forEach(c=>{if(c.m||c.k==='n')o[c.k]=r2(sum(rows,r=>num(r[c.k])))});return o}};
+SCREENS.invst={t:'Investigation Statements',st:{rep:'',from:today(),to:today(),ref:'',med:'',po:'',stt:'',dept:'',tact:'on'},render(el){const st=this.st;
+  if(!st.rep){const g={};IST.RP.forEach(r=>(g[r.g]=g[r.g]||[]).push(`<a class="ist-c" data-r="${r.k}"><b>${esc(r.t)}</b><small>${esc(r.d)}</small></a>`));IST.LINK.forEach(([k,gr,t,d])=>{if(can(k))(g[gr]=g[gr]||[]).push(`<a class="ist-c ist-l" data-go="${k}"><b>${esc(t)} ↗</b><small>${esc(d)}</small></a>`)});
+    el.innerHTML=`<style>.ist-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:6px 0 16px}.ist-c{display:block;border:1px solid var(--bd);border-radius:12px;padding:12px 14px;background:#fff;cursor:pointer;text-decoration:none;color:inherit}.ist-c:hover{border-color:#0f766e;box-shadow:0 4px 14px rgba(15,118,110,.12)}.ist-c b{display:block;font-size:14px;color:#0f172a}.ist-c small{display:block;color:#64748b;font-size:12px;margin-top:4px}.ist-l b{color:#0f766e}.ist-h{font-size:12px;font-weight:800;letter-spacing:1px;color:#64748b;text-transform:uppercase}</style>
+      <div class="card"><div class="ch">📊 Investigation Statements</div>${['Income','Collection & Due','Discount & Refund','Promotion Officer (P.O)','Tests'].filter(k=>g[k]).map(k=>`<div class="ist-h">${esc(k)}</div><div class="ist-g">${g[k].join('')}</div>`).join('')}</div>`;
+    el.onclick=e=>{const r=e.target.closest('[data-r]'),gq=e.target.closest('[data-go]');if(r){st.rep=r.dataset.r;App.render()}else if(gq)App.go(gq.dataset.go)};return}
+  el.onclick=null;const R=IST.RP.find(x=>x.k===st.rep);const refs=t=>DB.all('referrers').filter(x=>(x.type||'Doctor')===t).sort((a,c)=>String(a.name).localeCompare(c.name)).map(x=>[x.id,x.name]);
+  const f=[];if(st.rep!=='tlist'){f.push(fld('From',`<input type="date" id="is_f" value="${st.from}">`),fld('To',`<input type="date" id="is_t" value="${st.to}">`));
+    if(['col','due','disc','refund','pod','pos'].includes(st.rep))f.push(fld('Refd. Dr',`<select id="is_r">${opts([['','All']].concat(refs('Doctor')),st.ref)}</select>`),fld('Media',`<select id="is_m">${opts([['','All']].concat(refs('Media')),st.med)}</select>`),fld('P.O',`<select id="is_p">${opts([['','All']].concat(refs('P.O')),st.po)}</select>`))}
+  if(st.rep==='col')f.push(fld('Status',`<select id="is_s">${opts([['','All'],['Paid','Paid'],['Due','Due']],st.stt)}</select>`));
+  if(st.rep==='twi'||st.rep==='tlist')f.push(fld('Department',`<select id="is_d">${opts([['','All']].concat(sortedDepts().map(d=>[d.id,d.name])),st.dept)}</select>`));
+  if(st.rep==='tlist')f.push(fld('Status',`<select id="is_a">${opts([['on','Active'],['off','Inactive'],['all','All']],st.tact)}</select>`));
+  el.innerHTML=`<div class="card"><div class="row" style="align-items:flex-end;flex-wrap:wrap;gap:8px"><button class="btn btn-o" id="is_bk">← All statements</button><b style="font-size:16px">${esc(R.t)}</b><span class="sp"></span><button class="btn btn-o" id="is_x">⬇ Excel</button><button class="btn btn-a" id="is_pr">🖨 Print</button></div>
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px;align-items:flex-end">${f.join('')}${st.rep!=='tlist'?'<button class="btn btn-o" id="is_td">Today</button><button class="btn btn-o" id="is_mo">This month</button>':''}</div></div><div class="card"><div id="is_tb" class="twrap"></div></div>`;
+  const D=IST.build(st.rep,st);const cs=D.cols;const cell=(c,r)=>c.bill?`<a class="ib" data-v="${esc(r.id)}">${esc(r[c.k])}</a>`:esc(c.m&&r[c.k]!==''&&r[c.k]!=null?money(r[c.k]):r[c.k]??'');
+  $('#is_tb',el).innerHTML=`<table class="tbl"><thead><tr>${cs.map(c=>`<th class="${c.m?'r':''}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${D.groups.map(g=>`${g.name?`<tr><td colspan="${cs.length}" style="font-weight:800;color:#0f766e;background:#f0fdfa">${esc(g.name)}</td></tr>`:''}${g.rows.map(r=>`<tr${r.stt==='Due'?' style="background:#fff7ed"':''}>${cs.map(c=>`<td class="${c.m?'r':''}">${cell(c,r)}</td>`).join('')}</tr>`).join('')}${g.sub?`<tr style="font-weight:700;background:#f8fafc">${cs.map(c=>`<td class="${c.m?'r':''}">${esc(c.m&&g.sub[c.k]!=null?money(g.sub[c.k]):g.sub[c.k]??'')}</td>`).join('')}</tr>`:''}`).join('')||`<tr><td colspan="${cs.length}" class="muted" style="text-align:center">No data found</td></tr>`}</tbody>${D.total?`<tfoot><tr style="font-weight:800">${cs.map(c=>`<td class="${c.m?'r':''}">${esc(c.m&&D.total[c.k]!=null?money(D.total[c.k]):D.total[c.k]??'')}</td>`).join('')}</tr></tfoot>`:''}</table>`;
+  $('#is_tb',el).onclick=e=>{const a=e.target.closest('[data-v]');if(a)viewBill(a.dataset.v)};
+  const up=()=>{const v=i=>{const x=$('#'+i,el);return x?x.value:undefined};st.from=v('is_f')||st.from;st.to=v('is_t')||st.to;['ref:is_r','med:is_m','po:is_p','stt:is_s','dept:is_d','tact:is_a'].forEach(s=>{const [k,i]=s.split(':');const x=v(i);if(x!==undefined)st[k]=x});if(st.from>st.to)st.to=st.from;App.render()};
+  $$('select,input',el).forEach(x=>x.onchange=up);$('#is_bk',el).onclick=()=>{st.rep='';App.render()};
+  const td=$('#is_td',el),mo=$('#is_mo',el);if(td)td.onclick=()=>{st.from=st.to=today();App.render()};if(mo)mo.onclick=()=>{st.from=monthStart();st.to=today();App.render()};
+  const nm=x=>x?(DB.get('referrers',x)||{}).name:'';const sub=(st.rep==='tlist'?'':`Period: ${fmtD(st.from)} to ${fmtD(st.to)}`)+[st.ref&&' | Refd. Dr: '+nm(st.ref),st.med&&' | Media: '+nm(st.med),st.po&&' | P.O: '+nm(st.po),st.stt&&' | Status: '+st.stt,st.dept&&' | Department: '+deptName(st.dept)].filter(Boolean).join('');
+  $('#is_pr',el).onclick=()=>{if(typeof can==='function'&&!can('x_print')&&Auth.user.role!=='admin')return toast('No permission to print','err');IST.gprint({title:R.t,sub,cols:cs,groups:D.groups,total:D.total})};
+  $('#is_x',el).onclick=()=>{const rows=[];D.groups.forEach(g=>{if(g.name)rows.push({[cs[0].k]:g.name});rows.push(...g.rows);if(g.sub)rows.push(g.sub)});if(D.total)rows.push(D.total);IST.csv(R.t.replace(/\W+/g,'_')+'_'+st.from,cs,rows)}}};
+
+/* ---- 8) permission for each user (like the old software): tick exactly what this user may open and do ---- */
+const UPRM={on:null,list(){const u=Auth.user;if(!u||u.role==='admin')return null;const d=DB.get('users',u.id);return d&&Array.isArray(d.perms)?d.perms:null},
+  items(){const G={};MODS.forEach(m=>{if(m.k==='allmenu')return;const g='Menu: '+(m.g||'Other');(G[g]=G[g]||[]).push([m.k,m.t])});XPERMS.forEach(x=>{const g='Actions: '+((typeof XGROUP!=='undefined'&&XGROUP[x.k])||'General');(G[g]=G[g]||[]).push([x.k,x.t])});return G},
+  open(uid){const u=DB.get('users',uid);if(!u)return;const role=u.role;const base=perms()[role]||[];let cur=new Set(Array.isArray(u.perms)?u.perms:base);const G=this.items();
+    const m=Modal.open('🔐 Permission — '+(u.name||u.username),`<div class="muted" style="font-size:12.5px;margin-bottom:8px">Role: <b>${esc(ROLES[role]||role)}</b>. ${Array.isArray(u.perms)?'This user has his own permission list.':'Now the user follows the role. Tick / untick and Save to give this user his own list.'}</div>
+      <div class="row" style="gap:6px;margin-bottom:8px;flex-wrap:wrap"><input id="up_q" placeholder="🔍 Search permission..." style="flex:1;min-width:180px" data-noenter><button class="btn btn-o btn-s" id="up_all">☑ Select all</button><button class="btn btn-o btn-s" id="up_none">☐ Deselect all</button><button class="btn btn-o btn-s" id="up_role">↺ Same as role</button></div>
+      <div id="up_g" style="columns:3 240px;column-gap:14px">${Object.entries(G).map(([g,L])=>`<div class="up-b" style="break-inside:avoid;border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin-bottom:10px"><label class="chk" style="font-weight:800;color:#0f766e"><input type="checkbox" data-grp="${esc(g)}"> ${esc(g)} <span class="muted">(${L.length})</span></label>${L.map(([k,t])=>`<label class="chk up-i" data-t="${esc((t+' '+k).toLowerCase())}" style="display:flex;margin:3px 0 3px 8px"><input type="checkbox" data-k="${esc(k)}" data-g="${esc(g)}"${cur.has(k)?' checked':''}> ${esc(t)}</label>`).join('')}</div>`).join('')}</div>`,
+      {w:'lg',foot:`<button class="btn btn-o" id="up_pr">🖨 Print</button><span class="sp"></span><button class="btn btn-o" data-close>Cancel</button><button class="btn btn-a" id="up_sv">💾 Save permission</button>`});
+    const sync=()=>{$$('[data-grp]',m).forEach(c=>{const L=$$(`[data-g="${CSS.escape(c.dataset.grp)}"]`,m);const n=L.filter(x=>x.checked).length;c.checked=n===L.length&&n>0;c.indeterminate=n>0&&n<L.length})};sync();
+    m.addEventListener('change',e=>{const g=e.target.dataset.grp;if(g)$$(`[data-g="${CSS.escape(g)}"]`,m).forEach(x=>{if(x.closest('.up-i').style.display!=='none')x.checked=e.target.checked});sync()});
+    $('#up_q',m).oninput=e=>{const q=e.target.value.trim().toLowerCase();$$('.up-i',m).forEach(l=>l.style.display=!q||l.dataset.t.includes(q)?'':'none');$$('.up-b',m).forEach(b=>b.style.display=[...b.querySelectorAll('.up-i')].some(l=>l.style.display!=='none')?'':'none')};
+    $('#up_all',m).onclick=()=>{$$('[data-k]',m).forEach(x=>{if(x.closest('.up-i').style.display!=='none')x.checked=true});sync()};$('#up_none',m).onclick=()=>{$$('[data-k]',m).forEach(x=>{if(x.closest('.up-i').style.display!=='none')x.checked=false});sync()};
+    $('#up_role',m).onclick=async()=>{if(!await ask('Remove this user\'s own list? He will follow the role "'+(ROLES[role]||role)+'" again.'))return;const x={...DB.get('users',uid)};delete x.perms;DB.put('users',x);log('User permission',`${u.name||u.username}: follows the role again`);Modal.close(m);toast('Saved');App.soft()};
+    $('#up_pr',m).onclick=()=>{const on=new Set($$('[data-k]',m).filter(x=>x.checked).map(x=>x.dataset.k));IST.gprint({title:'User Permission - '+(u.name||u.username),sub:'Role: '+(ROLES[role]||role),cols:[{t:'Permission',k:'t'},{t:'Allowed',k:'a'}],groups:Object.entries(G).map(([g,L])=>({name:g.replace(/^Menu: /,'Menu - ').replace(/^Actions: /,'Actions - '),rows:L.map(([k,t])=>({t,a:on.has(k)?'Yes':'No'}))}))})};
+    $('#up_sv',m).onclick=()=>{const L=$$('[data-k]',m).filter(x=>x.checked).map(x=>x.dataset.k);DB.put('users',{...DB.get('users',uid),perms:L});log('User permission',`${u.name||u.username}: ${L.length} permissions`);Modal.close(m);toast('Permission saved - it works from the next page the user opens');App.soft()}}};
+{const _pm=perms;perms=function(){const P=_pm();if(UPRM.on&&Auth.user)return {...P,[Auth.user.role]:UPRM.on};return P}}
+{const _c=can;can=function(k){const L=UPRM.list();if(!L)return _c(k);UPRM.on=L;try{return _c(k)}finally{UPRM.on=null}}}
+{const _r=SCREENS.users.render;SCREENS.users.render=function(el,...a){const r=_r.call(this,el,...a);try{if(Auth.user.role!=='admin'||$('#up_card',el))return r;const U=DB.all('users').filter(u=>u.role!=='admin').sort((x,y)=>String(x.name).localeCompare(y.name));
+    el.insertAdjacentHTML('beforeend',`<div class="card" id="up_card"><div class="ch">🔐 Permission for each user</div><div class="muted" style="font-size:12.5px;margin-bottom:8px">Give one user more or fewer permissions than his role - tick exactly which menus, reports and actions he may use. Admin users always have every permission.</div>
+      <table class="tbl"><thead><tr><th>User</th><th>Username</th><th>Role</th><th>Permission</th><th></th></tr></thead><tbody>${U.map(u=>`<tr><td>${esc(u.name||'')}</td><td>${esc(u.username||'')}</td><td>${esc(ROLES[u.role]||u.role)}</td><td>${Array.isArray(u.perms)?`<span class="badge" style="background:#dcfce7;color:#166534">Own list (${u.perms.length})</span>`:'<span class="muted">Same as role</span>'}</td><td class="r"><button class="btn btn-o btn-s" data-up="${esc(u.id)}">🔐 Permission</button></td></tr>`).join('')||'<tr><td colspan="5" class="muted">No other users yet</td></tr>'}</tbody></table></div>`);
+    $('#up_card',el).onclick=e=>{const b=e.target.closest('[data-up]');if(b)UPRM.open(b.dataset.up)}}catch(e){console.warn(e)}return r}}
+CHANGELOG.unshift({v:'2.24.0',d:'2026-12-14',n:['New page Main → Investigation Statements (like the old software): Investigation Collection Status, Due Statement, Discount Statement, Refund Statement, Test Wise Investigation Income (department-wise with discount, due and received amount), P.O Wise Doctor Income Summary, P.O Wise Income Summary (media and doctor commission, actual collection) and the Investigation Test List - filter by date, doctor, media, P.O, status or department; print in English or save to Excel','Users and Roles → Permission for each user: tick exactly which menus, reports and actions one user may use (search, select all, select a whole group, print the list); "Same as role" brings back the role\'s permissions']});
+/* ---- 9) Report PDF (for e-mail / WhatsApp): with the center's pad picture behind it, or blank ---- */
+Object.assign(DEF_SET,{pdfPadT:42,pdfPadB:28,pdfPadS:12});
+const PDFPAD={want:null,cur:null,
+  img(){return Media.get('pdfpad')||''},
+  cfg(){const s=S();const v=(x,d)=>x===undefined||x===''?d:num(x);return {t:v(s.pdfPadT,42),b:v(s.pdfPadB,28),side:v(s.pdfPadS,12)}},
+  strip(body){const t=document.createElement('template');t.innerHTML=body;t.content.querySelectorAll('.lh2,.lh2-rule').forEach(e=>e.remove());return t.innerHTML},
+  /* picture tools: load, turn, find the best turn automatically */
+  load(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Not a picture'));i.src=src})},
+  draw(img,deg,W){const H=Math.round(W*297/210);const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.translate(W/2,H/2);g.rotate(deg*Math.PI/180);g.drawImage(img,-W/2,-H/2,W,H);return c},
+  auto(img){let best=0,bv=-1;for(let a=-4;a<=4.001;a+=0.2){const c=this.draw(img,a,300);const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;const W=c.width,H=c.height;const rows=new Float64Array(H);
+      for(let y=0;y<H;y++){let s=0;for(let x=0;x<W;x++){const i=(y*W+x)*4;s+=255-(d[i]+d[i+1]+d[i+2])/3}rows[y]=s}let m=0;for(let y=0;y<H;y++)m+=rows[y];m/=H;let v=0;for(let y=0;y<H;y++)v+=(rows[y]-m)*(rows[y]-m);if(v>bv){bv=v;best=a}}
+    return Math.round(best*10)/10},
+  ask(go){const has=!!this.img();const m=Modal.open('⬇ Report PDF',`<div class="muted" style="font-size:12.5px;margin-bottom:10px">Choose how the PDF should look. Use it to send the report by e-mail or WhatsApp.</div>
+     <div style="display:grid;gap:8px">${has?`<button class="btn btn-a" data-w="pad" style="justify-content:flex-start;text-align:left">🧾 <b>On our pad</b> <span style="font-weight:400">— the pad picture (logo, address, security background) behind the report</span></button>`:''}
+     <button class="btn btn-o" data-w="lh" style="justify-content:flex-start;text-align:left">📄 <b>With letterhead</b> <span style="font-weight:400">— center name and address printed at the top</span></button>
+     <button class="btn btn-o" data-w="blank" style="justify-content:flex-start;text-align:left">⬜ <b>Blank</b> <span style="font-weight:400">— only the report, no pad and no letterhead</span></button></div>
+     ${has?'':'<div class="muted" style="font-size:12px;margin-top:10px">To get "On our pad": Settings → Report PDF pad → upload the scanned pad picture.</div>'}`,{w:'sm',focus:false});
+    m.onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;Modal.close(m);this.want=b.dataset.w;PDFX.next();try{go()}catch(x){this.want=null;console.warn(x)}};setTimeout(()=>{const b=m.querySelector('[data-w]');b&&b.focus()},60)}};
+{const _mk=PDFX.make.bind(PDFX);PDFX.make=async function(body,o={}){const w=PDFPAD.want;PDFPAD.want=null;if(!w||w==='lh')return _mk(body,o);
+   body=PDFPAD.strip(body);if(w==='blank'){const c=PDFPAD.cfg();return _mk(body,{...o,margin:`${c.t}mm ${c.side}mm ${c.b}mm ${c.side}mm`})}
+   const c=PDFPAD.cfg();const src=PDFPAD.img();if(!src)return _mk(body,o);const sz=this.pageSize(o.page);
+   PDFPAD.cur={img:await PDFPAD.load(src),pw:sz.w,ph:sz.h||297,mg:{t:c.t,b:c.b,l:c.side,r:c.side}};
+   try{return await _mk(body,{...o,margin:`${c.t}mm ${c.side}mm ${c.b}mm ${c.side}mm`})}finally{PDFPAD.cur=null}};
+ const _sh=PDFX.shot.bind(PDFX);PDFX.shot=async function(node,css,cw,ch,off){const r=await _sh(node,css,cw,ch,off);const P=PDFPAD.cur;if(!P)return r;
+   const sc=2,MM=this.MM;const W=Math.ceil(P.pw*MM*sc),H=Math.ceil(P.ph*MM*sc);const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(P.img,0,0,W,H);
+   const u=URL.createObjectURL(new Blob([r.b],{type:'image/jpeg'}));try{const im=await PDFPAD.load(u);g.globalCompositeOperation='multiply';g.drawImage(im,Math.round(P.mg.l*MM*sc),Math.round(P.mg.t*MM*sc),Math.round(cw*MM*sc),Math.round(ch*MM*sc))}finally{URL.revokeObjectURL(u)}
+   const d=c.toDataURL('image/jpeg',0.88);return {w:W,h:H,b:CB.unb64(d.split(',')[1])}};
+ const _bd=PDFX.build.bind(PDFX);PDFX.build=function(shots,pw,ph,mg,cw,ch,foot){if(shots.length&&shots[0]&&shots[0].w>0&&PDFPAD.cur)return _bd(shots,pw,ph,{t:0,b:0,l:0,r:0},pw,ph,'');return _bd(shots,pw,ph,mg,cw,ch,foot)}}
+/* ⬇ PDF buttons beside the report Print buttons */
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#dv_pdf,#vr_pdf');if(!b)return;e.preventDefault();const pr=b.id==='dv_pdf'?document.getElementById('dv_pr'):(b.closest('.modal')||document).querySelector('#vr_p');if(!pr||pr.disabled)return;PDFPAD.ask(()=>pr.click())},true);
+new MutationObserver(()=>{const a=document.getElementById('dv_pr');if(a&&!document.getElementById('dv_pdf')){const b=document.createElement('button');b.className='btn btn-o';b.id='dv_pdf';b.textContent='⬇ PDF';b.title='Report as a PDF file - on the pad, with letterhead or blank (for e-mail / WhatsApp)';if(a.disabled)b.disabled=true;a.insertAdjacentElement('afterend',b)}
+  document.querySelectorAll('#vr_p').forEach(p=>{if(p.parentElement&&!p.parentElement.querySelector('#vr_pdf')){const b=document.createElement('button');b.className='btn btn-o';b.id='vr_pdf';b.textContent='⬇ PDF';p.insertAdjacentElement('beforebegin',b)}})}).observe(document.body,{childList:true,subtree:true});
+/* Settings → Report PDF pad: upload the scanned pad, straighten it, set the free space */
+{const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{if(Auth.user.role!=='admin'||$('#pp_card',el))return;const c=PDFPAD.cfg();const cur=PDFPAD.img();
+  el.insertAdjacentHTML('beforeend',`<div class="card" id="pp_card"><div class="ch">🧾 Report PDF pad (for e-mail / WhatsApp)</div>
+   <div class="muted" style="font-size:12.5px;line-height:1.6">Upload the scanned picture of the report pad (JPG or PNG, the whole A4 page). When a report is saved as PDF (⬇ PDF in Report Delivery), it can be put on this pad - logo, address and the security background stay behind the report. Printing on paper is not changed.</div>
+   <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;align-items:flex-start">
+    <div style="position:relative;width:210px;height:297px;border:1px solid var(--bd);background:#fff;flex:none" id="pp_pv">${cur?`<img src="${cur}" style="width:100%;height:100%;display:block">`:'<div class="muted" style="padding:90px 20px;text-align:center">No pad picture yet</div>'}
+      <div id="pp_box" style="position:absolute;border:1.5px dashed #dc2626;background:rgba(220,38,38,.06)"></div></div>
+    <div style="flex:1;min-width:240px">
+     <div class="row" style="gap:8px;flex-wrap:wrap"><label class="btn btn-o" style="cursor:pointer">📤 Upload pad picture<input type="file" id="pp_up" accept="image/*" style="display:none"></label>${cur?'<button class="btn btn-o" id="pp_rm">🗑 Remove</button>':''}</div>
+     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px;align-items:flex-end">${fld('Turn (degree)',`<input type="number" id="pp_deg" step="0.1" min="-10" max="10" value="${esc(S().pdfPadDeg||0)}" style="width:90px">`)}<button class="btn btn-o" id="pp_auto">🪄 Straighten by itself</button><button class="btn btn-o" id="pp_apply">↻ Apply turn</button></div>
+     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${fld('Free space from top (mm)',`<input type="number" id="pp_t" min="0" max="150" value="${c.t}">`)}${fld('From bottom (mm)',`<input type="number" id="pp_b" min="0" max="150" value="${c.b}">`)}${fld('Left and right (mm)',`<input type="number" id="pp_s" min="0" max="40" value="${c.side}">`)}</div>
+     <div class="muted" style="font-size:12px">The red box shows where the report is written. Keep it below the pad's header and above its footer.</div>
+     <div class="row" style="margin-top:8px"><button class="btn btn-a" id="pp_sv">💾 Save pad settings</button></div></div></div></div>`);
+  let src=Media.get('pdfpad_src')||cur||'';const box=()=>{const t=num($('#pp_t',el).value),b=num($('#pp_b',el).value),s=num($('#pp_s',el).value);Object.assign($('#pp_box',el).style,{top:t+'px',bottom:b+'px',left:s+'px',right:s+'px'})};box();['pp_t','pp_b','pp_s'].forEach(i=>$('#'+i,el).oninput=box);
+  const make=async deg=>{const c0=DB.get('settings','main')||DEF_SET;DB.put('settings',{...c0,id:'main',pdfPadDeg:deg});const im=await PDFPAD.load(src);const cv=PDFPAD.draw(im,deg,1654);const d=cv.toDataURL('image/jpeg',0.85);Media.set('pdfpad',d);$('#pp_pv',el).querySelector('img')?$('#pp_pv',el).querySelector('img').src=d:App.render();return d};
+  $('#pp_up',el).onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!/^image\//.test(f.type))return toast('Please upload a picture (JPG / PNG). A PDF scan can be saved as a picture first.','err');
+    const fr=new FileReader();fr.onload=async()=>{try{const im=await PDFPAD.load(fr.result);const cv=document.createElement('canvas');const W=Math.min(2000,im.naturalWidth),H=Math.round(im.naturalHeight*W/im.naturalWidth);cv.width=W;cv.height=H;cv.getContext('2d').drawImage(im,0,0,W,H);src=cv.toDataURL('image/jpeg',0.88);Media.set('pdfpad_src',src);
+      const a=PDFPAD.auto(await PDFPAD.load(src));$('#pp_deg',el).value=a;await make(a);toast(a?`Pad saved - it was turned ${a}° to make it straight`:'Pad saved');App.render()}catch(x){toast(x.message,'err')}};fr.readAsDataURL(f)};
+  const rm=$('#pp_rm',el);if(rm)rm.onclick=()=>{Media.set('pdfpad','');Media.set('pdfpad_src','');toast('Pad picture removed');App.render()};
+  $('#pp_auto',el).onclick=async()=>{if(!src)return toast('Upload the pad picture first','err');toast('Straightening…');const a=PDFPAD.auto(await PDFPAD.load(src));$('#pp_deg',el).value=a;await make(a);toast(`Turned ${a}°`)};
+  $('#pp_apply',el).onclick=async()=>{if(!src)return toast('Upload the pad picture first','err');await make(num($('#pp_deg',el).value));toast('Done')};
+  $('#pp_sv',el).onclick=()=>{const cur2=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur2,id:'main',pdfPadT:num($('#pp_t',el).value),pdfPadB:num($('#pp_b',el).value),pdfPadS:num($('#pp_s',el).value)});log('Settings','Report PDF pad');toast('Saved')}}catch(e){console.warn(e)}}}
+{const _n=['Report PDF for e-mail / WhatsApp: new "⬇ PDF" button in Report Delivery and in the report view - choose "On our pad" (the scanned pad picture with logo, address and security background behind the report), "With letterhead" or "Blank"','Settings → Report PDF pad: upload the scanned pad picture; a crooked scan is straightened by itself (or turn it by hand), and set the free space for the report with a live red box'];const e=CHANGELOG.find(x=>x.v==='2.24.0');if(e)e.n.push(..._n);else CHANGELOG.unshift({v:'2.24.0',d:'2026-12-14',n:_n})}
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>

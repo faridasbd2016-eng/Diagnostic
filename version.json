@@ -1,5 +1,5 @@
 {
-  "version": "2.22.2",
+  "version": "2.24.0",
   "date": "2026-12-14",
-  "notes": "Print bottom line: center name and page number removed - line never cut"
+  "notes": "Investigation Statements, permission for each user, report PDF on the pad, old data import can delete test data first"
 }
