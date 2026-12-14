@@ -11785,7 +11785,11 @@ const PDFPAD={want:null,cur:null,
    const c=PDFPAD.cfg();const src=PDFPAD.img();if(!src)return _mk(body,o);const sz=this.pageSize(o.page);
    PDFPAD.cur={img:await PDFPAD.load(src),pw:sz.w,ph:sz.h||297,mg:{t:c.t,b:c.b,l:c.side,r:c.side}};
    try{return await _mk(body,{...o,margin:`${c.t}mm ${c.side}mm ${c.b}mm ${c.side}mm`})}finally{PDFPAD.cur=null}};
- const _sh=PDFX.shot.bind(PDFX);PDFX.shot=async function(node,css,cw,ch,off){const r=await _sh(node,css,cw,ch,off);const P=PDFPAD.cur;if(!P)return r;
+ const _sh=PDFX.shot.bind(PDFX);PDFX.shot=async function(node,css,cw,ch,off){
+   /* signatures at the bottom of the page (like the printed report): stretch the report body to the page height */
+   try{if(!off&&node&&node.querySelector){const sg=[...node.querySelectorAll('.sig,.sgb,.rp-sig,.pg-end')].pop();if(sg&&!sg.dataset.pushed){const H=ch*this.MM;const nh=node.tagName==='BODY'?node.scrollHeight:node.getBoundingClientRect().height;
+     const pages=Math.max(1,Math.ceil((nh-1)/H));const need=pages*H-nh-6;if(need>2){const mt=parseFloat(getComputedStyle(sg).marginTop)||0;sg.style.marginTop=(mt+need)+'px';sg.dataset.pushed='1'}}}}catch(e){console.warn(e)}
+   const r=await _sh(node,css,cw,ch,off);const P=PDFPAD.cur;if(!P)return r;
    const sc=2,MM=this.MM;const W=Math.ceil(P.pw*MM*sc),H=Math.ceil(P.ph*MM*sc);const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(P.img,0,0,W,H);
    const u=URL.createObjectURL(new Blob([r.b],{type:'image/jpeg'}));try{const im=await PDFPAD.load(u);g.globalCompositeOperation='multiply';g.drawImage(im,Math.round(P.mg.l*MM*sc),Math.round(P.mg.t*MM*sc),Math.round(cw*MM*sc),Math.round(ch*MM*sc))}finally{URL.revokeObjectURL(u)}
    const d=c.toDataURL('image/jpeg',0.88);return {w:W,h:H,b:CB.unb64(d.split(',')[1])}};
@@ -11817,6 +11821,136 @@ new MutationObserver(()=>{const a=document.getElementById('dv_pr');if(a&&!docume
   $('#pp_apply',el).onclick=async()=>{if(!src)return toast('Upload the pad picture first','err');await make(num($('#pp_deg',el).value));toast('Done')};
   $('#pp_sv',el).onclick=()=>{const cur2=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur2,id:'main',pdfPadT:num($('#pp_t',el).value),pdfPadB:num($('#pp_b',el).value),pdfPadS:num($('#pp_s',el).value)});log('Settings','Report PDF pad');toast('Saved')}}catch(e){console.warn(e)}}}
 {const _n=['Report PDF for e-mail / WhatsApp: new "⬇ PDF" button in Report Delivery and in the report view - choose "On our pad" (the scanned pad picture with logo, address and security background behind the report), "With letterhead" or "Blank"','Settings → Report PDF pad: upload the scanned pad picture; a crooked scan is straightened by itself (or turn it by hand), and set the free space for the report with a live red box'];const e=CHANGELOG.find(x=>x.v==='2.24.0');if(e)e.n.push(..._n);else CHANGELOG.unshift({v:'2.24.0',d:'2026-12-14',n:_n})}
+/* ===================== v2.24.1 — P.Summary / Due List fit small screens; square boxes on New Bill; wider PDF window ===================== */
+document.head.insertAdjacentHTML('beforeend',`<style id="v2241_css">
+.psx .psf{display:flex!important;flex-direction:column;gap:6px}
+.psx .psf .r1,.psx .psf .r2{display:flex!important;flex-wrap:wrap;gap:6px 8px;align-items:flex-end;margin:0!important}
+.psx .psf label.f,.psx .psf .f{flex:1 1 120px;min-width:110px;margin:0!important}
+.psx .psf .r2 label.f,.psx .psf .r2 .f{flex:0 0 150px}
+.psx .psf label.f:has(#ps_q),.psx .psf .f:has(#ps_q){flex:2 1 220px}
+.psx .psf label.f>span,.psx .psf .f>span,.psx .psf label.f>small{font-size:11px!important;margin-bottom:2px!important;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.psx .psf input,.psx .psf select{height:32px!important;min-height:32px!important;padding:3px 8px!important;font-size:13px!important}
+.psx .psf .btn{height:32px;padding:4px 12px!important;font-size:13px!important}
+.psx .psf label.chk{margin:0 0 6px!important;font-size:12.5px;white-space:nowrap}
+.psx>.card:has(.psf){padding:8px 12px!important;margin-bottom:8px!important}
+.psx>.alert,.psx>.hint{padding:6px 10px!important;margin-bottom:8px!important;font-size:12px!important}
+.psx #ps_tb table{table-layout:fixed;width:100%;font-size:12.5px}
+.psx #ps_tb th,.psx #ps_tb td{padding:5px 6px!important;vertical-align:top;overflow:hidden;word-break:break-word}
+.psx #ps_tb th{white-space:nowrap;text-overflow:ellipsis;font-size:12px}
+.psx #ps_tb th:nth-child(1){width:7.5%}.psx #ps_tb th:nth-child(2){width:10.5%}.psx #ps_tb th:nth-child(3){width:8.5%}.psx #ps_tb th:nth-child(4){width:17%}
+.psx #ps_tb th:nth-child(5),.psx #ps_tb th:nth-child(6),.psx #ps_tb th:nth-child(7),.psx #ps_tb th:nth-child(8){width:6%}
+.psx #ps_tb th:nth-child(9){width:11.5%}.psx #ps_tb th:nth-child(10){width:8.5%}.psx #ps_tb th:nth-child(11){width:6.5%}.psx #ps_tb th:nth-child(12){width:6%}.psx #ps_tb th:nth-child(13){width:9%}
+.psx #ps_tb td .clp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.psx #ps_tb td:nth-child(2) b{font-size:12.5px}
+.psx #ps_tb .psab{display:flex;flex-wrap:wrap;gap:3px;justify-content:center}.psx #ps_tb .pa{width:26px!important;height:26px!important;min-width:26px!important;padding:0!important;font-size:12px!important}
+.psx #ps_tb .twrap{max-height:calc(100vh / var(--uz,1) - 235px)!important}
+/* New Bill: square boxes */
+.bfc input:not([type=checkbox]):not([type=radio]),.bfc select,.bfc textarea,.bfc .items,.bfc .chip,.bfc .tot input{border-radius:2px!important}
+.bfc input:not([type=checkbox]):not([type=radio]),.bfc select{border:1px solid #9ca3af!important}
+.bfc input:not([type=checkbox]):not([type=radio]):focus,.bfc select:focus{border:2px solid #0f766e!important}
+/* Report PDF window: wider, text wraps */
+.mback .modal.pdfask{max-width:560px!important;width:94vw!important}.pdfask [data-w]{display:block!important;width:100%;white-space:normal!important;text-align:left!important;line-height:1.4;padding:10px 14px!important;height:auto!important}
+</style>`);
+{const _p=psumRender;psumRender=function(el,o){const r=_p(el,o);try{el.classList.add('psx');const wrap=t=>{el.querySelectorAll('#ps_tb tbody tr').forEach(tr=>[3,8,9,10,11].forEach(i=>{const td=tr.children[i];if(td&&!td.querySelector('.clp')&&td.textContent.trim()){td.title=td.textContent.trim();td.innerHTML=`<div class="clp">${td.innerHTML}</div>`}}))};wrap();
+    const tb=el.querySelector('#ps_tb');if(tb&&!tb._mo){tb._mo=new MutationObserver(()=>{tb._mo.disconnect();wrap();tb._mo.observe(tb,{childList:true,subtree:true})});tb._mo.observe(tb,{childList:true,subtree:true})}}catch(e){console.warn(e)}return r}}
+{const _a=PDFPAD.ask.bind(PDFPAD);PDFPAD.ask=function(go){_a(go);const m=Modal.top();if(m){const md=m.querySelector('.modal');if(md){md.classList.remove('sm');md.classList.add('pdfask')}}}}
+CHANGELOG.unshift({v:'2.24.1',d:'2026-12-14',n:['Report PDF: the signatures now sit at the bottom of every page, just above the pad footer - the same as the printed report','P.Summary and Due List on small screens: the filters take much less space (one compact block), the table fits the screen - no column goes outside, long test / doctor / media names are cut to 2 lines (full name on mouse-over) and more bills are seen at once','New Bill: the boxes are square (not round) with a clear border, like the old software','Report PDF window is wider - the choices are not cut any more']});
+/* ===================== v2.24.2 — signature picture: PDF and print can be set apart ===================== */
+Object.assign(DEF_SET,{sigUse:'pdf'});
+const SIGUSE={get(){const v=S().sigUse;return ['both','pdf','print','none'].includes(v)?v:'pdf'},
+  strip(body,pdf){const u=this.get();const keep=u==='both'||(pdf?u==='pdf':u==='print');return keep?body:String(body).replace(/<img class="sgi"[^>]*>/g,'')}};
+setTimeout(function w(){if(!Print||!Print.go||Print.go.__sg){if(!Print||!Print.go)return setTimeout(w,50);return}const _g=Print.go;const n=function(body,o){try{body=SIGUSE.strip(body,!!this._pdf)}catch(e){}return _g.call(this,body,o)};n.__sg=1;Print.go=n},0);
+{const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{const sv=$('#st_sv',el);if(!sv||$('#st_sgu',el))return;const v=SIGUSE.get();
+    (sv.closest('label')||sv).insertAdjacentHTML('afterend',`<label class="f" style="min-width:260px"><span>Signature picture is used on</span><select id="st_sgu">${opts([['pdf','Only the PDF (e-mail / WhatsApp) - paper print is signed by hand'],['both','PDF and paper print'],['print','Only the paper print'],['none','Nowhere (name only)']],v)}</select></label>`);
+    const b=$('#st_save'),orig=b&&b.onclick;if(b)b.onclick=async()=>{const x=$('#st_sgu',el).value;await (orig&&orig());const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',sigUse:x})}}catch(e){console.warn(e)}}}
+{const e=CHANGELOG.find(x=>x.v==='2.24.2');const n=['Signature picture: choose where it is used - only the PDF (e-mail / WhatsApp; the paper print is signed by hand), PDF and print, only print or nowhere (Settings → Lab & Report, beside "Verifier signature"). The default is: only the PDF'];if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.24.2',d:'2026-12-14',n})}
+/* ===================== v2.24.3 — menu style: top menu bar or side menu bar; menus in the order of the day's work ===================== */
+/* 1) the order of the work - a bill is made, then collected, checked, closed; then lab, pharmacy, business and setup */
+const MENU_ORDER=['dash','allmenu',
+ 'bill','bills','duelist','psum','reqs','trefund','patients','appt','rx','mytx','cashcol','balance','shift','invst','testwise','tasks','notices','complaints',
+ 'lab','delivery','qc','equip',
+ 'ph_dash','ph_pos','ph_sales','ph_pur','ph_sup','ph_items','ph_stock','ph_rep',
+ 'ref','podocs','corp','acc','cashbank','books','ledger','recon','staff','inv','billrep','reports','mis','deptp','monthly','summary','dueremind','social','share',
+ 'settings','users','tests','masters','mlist','drugs','docs','backup','impx','sms','dups','log','loginhist','bin','conflicts','errlog','manual'];
+const GROUP_ORDER=['Main','Lab','Pharmacy','Business','Setup'];
+function menuSort(){const ix=k=>{const i=MENU_ORDER.indexOf(k);return i<0?999:i};const gi=g=>{const i=GROUP_ORDER.indexOf(g);return i<0?99:i};const o=MODS.map((m,i)=>[m,i]);o.sort((a,b)=>gi(a[0].g)-gi(b[0].g)||ix(a[0].k)-ix(b[0].k)||a[1]-b[1]);MODS.length=0;o.forEach(x=>MODS.push(x[0]))}
+menuSort();setTimeout(menuSort,0);
+/* 2) side menu bar */
+Object.assign(DEF_SET,{menuStyle:'top'});
+const MENUSTYLE={get(){let v='';try{v=localStorage.getItem('amazdiag_menu')||''}catch(e){}return v==='side'||v==='top'?v:(S().menuStyle==='side'?'side':'top')},
+  apply(){const side=this.get()==='side'&&window.innerWidth>860;document.body.classList.toggle('sidenav',side);if(typeof drawNav==='function')try{drawNav()}catch(e){}}};
+document.head.insertAdjacentHTML('beforeend',`<style id="v2243_css">
+body.sidenav .mainw{display:grid!important;grid-template-columns:210px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+body.sidenav .mainw>.top{grid-column:1 / 3}body.sidenav .mainw>#main{grid-column:2;grid-row:2;min-height:0}body.sidenav .mainw>#sbar{grid-column:1 / 3}
+body.sidenav .ribbon{grid-column:1;grid-row:2;padding:0!important;background:#0b2545!important;border:0!important;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+body.sidenav .rtabs{display:none!important}
+body.sidenav #nav.rbody{display:block!important;margin:0!important;padding:6px 0 30px!important;background:transparent!important;border:0!important;overflow:visible!important}
+body.sidenav #nav.rbody .sg{display:flex;align-items:center;justify-content:space-between;padding:9px 14px 6px;font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#7dd3fc;cursor:pointer;user-select:none;border-top:1px solid rgba(255,255,255,.07)}
+body.sidenav #nav.rbody .sg:first-child{border-top:0}body.sidenav #nav.rbody .sg i{font-style:normal;transition:transform .15s}body.sidenav #nav.rbody .sg.cl i{transform:rotate(-90deg)}
+body.sidenav #nav.rbody .sg.cl+.sgl{display:none}
+body.sidenav #nav.rbody a{display:flex!important;align-items:center;gap:9px;margin:1px 8px!important;padding:7px 10px!important;border-radius:7px!important;background:transparent!important;border:0!important;box-shadow:none!important;color:#dbeafe!important;font-weight:600!important;font-size:13px!important;transform:none!important;width:auto}
+body.sidenav #nav.rbody a:hover{background:rgba(255,255,255,.08)!important}
+body.sidenav #nav.rbody a.on{background:linear-gradient(90deg,#0d9488,#0f766e)!important;color:#fff!important}
+body.sidenav #nav.rbody a svg{width:16px;height:16px;flex:none}body.sidenav #nav.rbody a .kb{margin-left:auto;font-size:9.5px;opacity:.6;display:inline!important}
+body.sidenav #nav.rbody a span:not(.kb):not(.bd){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.sidenav #nav.rbody .sq{margin:6px 10px 6px;width:calc(100% - 20px);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);color:#fff;border-radius:7px;padding:6px 9px;font-size:12.5px;box-sizing:border-box}
+body.sidenav #nav.rbody .sq::placeholder{color:#94a3b8}
+@media(max-width:1500px){body.sidenav .bfc .nb{grid-template-columns:minmax(0,1fr) 260px!important;gap:10px!important}body.sidenav .bfc .nb .frm{gap:5px 8px!important}body.sidenav .bfc .tx2 .tr2>span{font-size:11.5px!important}body.sidenav .bfc #bf_sex{min-width:64px}}
+</style>`);
+const SIDE_CL=new Set((()=>{try{return JSON.parse(localStorage.getItem('amazdiag_sidecl')||'[]')}catch(e){return []}})());
+{const _d=drawNav;drawNav=function(){if(!document.body.classList.contains('sidenav'))return _d();const nav=$('#nav');if(!nav)return;const vis=MODS.filter(m=>can(m.k)&&(!m.hid||m.k===App.cur));const P=Panel.cur();const flat=P&&P.mods!=='*';
+   const q=(nav.querySelector('.sq')||{}).value||'';const qq=q.trim().toLowerCase();const item=m=>`<a data-k="${m.k}" class="${m.k===App.cur?'on':''}">${icon(m.ic)}<span>${esc(m.t)}</span>${m.kb?`<span class="kb">${m.kb}</span>`:''}<span class="bd" data-bd="${m.k}" style="display:none"></span></a>`;
+   let html=`<input class="sq" placeholder="🔍 Find a menu..." value="${esc(q)}">`;
+   if(flat){const L=MODS.filter(m=>P.mods.includes(m.k)&&vis.includes(m)&&(!qq||m.t.toLowerCase().includes(qq)));html+=`<div class="sgl">${L.map(item).join('')}</div>`}
+   else{const gs=[...new Set(vis.map(m=>m.g))];const cur=(MODS.find(m=>m.k===App.cur)||{}).g;
+     html+=gs.map(g=>{const L=vis.filter(m=>m.g===g&&(!qq||m.t.toLowerCase().includes(qq)));if(!L.length)return '';const cl=!qq&&SIDE_CL.has(g)&&g!==cur;return `<div class="sg${cl?' cl':''}" data-sg="${esc(g)}">${esc(g)}<i>▾</i></div><div class="sgl">${L.map(item).join('')}</div>`}).join('')}
+   nav.innerHTML=html;$$('a',nav).forEach(a=>a.onclick=()=>App.go(a.dataset.k));
+   $$('[data-sg]',nav).forEach(h=>h.onclick=()=>{const g=h.dataset.sg;h.classList.toggle('cl');if(h.classList.contains('cl'))SIDE_CL.add(g);else SIDE_CL.delete(g);try{localStorage.setItem('amazdiag_sidecl',JSON.stringify([...SIDE_CL]))}catch(e){}});
+   const s=nav.querySelector('.sq');s.oninput=()=>{const pos=s.selectionStart;drawNav();const n=$('#nav .sq');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}};s.onkeydown=e=>{if(e.key==='Enter'){const a=$('#nav a');if(a)a.click()}};
+   const on=nav.querySelector('a.on');if(on&&on.scrollIntoViewIfNeeded)on.scrollIntoViewIfNeeded(false);updateBadges()}}
+{const _r=App.render;App.render=function(){_r.call(this);if(document.body.classList.contains('sidenav'))$$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.k===this.cur))}}
+setInterval(()=>{if(!Auth.user)return;const want=MENUSTYLE.get()==='side'&&window.innerWidth>860;if(want!==document.body.classList.contains('sidenav'))MENUSTYLE.apply()},800);
+window.addEventListener('resize',()=>MENUSTYLE.apply());
+/* Settings → General: menu style */
+{const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{if($('#st_mnu',el))return;const dc=[...el.querySelectorAll('.card')].find(c=>/This Computer/.test(c.textContent));if(!dc)return;let pc='';try{pc=localStorage.getItem('amazdiag_menu')||''}catch(e){}
+   dc.insertAdjacentHTML('beforeend',`<div class="row" style="gap:12px;flex-wrap:wrap;margin-top:10px;align-items:flex-end">${fld('Menu style (all computers)',`<select id="st_mnu">${opts([['top','Top menu bar (tabs and buttons at the top)'],['side','Side menu bar (all menus on the left)']],S().menuStyle==='side'?'side':'top')}</select>`)}${fld('Menu style on this computer only',`<select id="st_mnu_pc">${opts([['','Same as all computers'],['top','Top menu bar'],['side','Side menu bar']],pc)}</select>`)}</div><div class="muted" style="font-size:12px;margin-top:4px">Both show the menus in the order of the day's work. A small screen (phone) always uses the top menu.</div>`);
+   const pcSel=$('#st_mnu_pc',el);pcSel.onchange=()=>{try{if(pcSel.value)localStorage.setItem('amazdiag_menu',pcSel.value);else localStorage.removeItem('amazdiag_menu')}catch(e){}MENUSTYLE.apply();toast('Menu style changed on this computer')};
+   $('#st_mnu',el).onchange=e=>{const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',menuStyle:e.target.value});MENUSTYLE.apply();toast('Menu style saved for all computers')}}catch(e){console.warn(e)}}}
+/* the Report PDF pad card belongs to the "Lab & Report" tab only */
+setInterval(()=>{const c=document.getElementById('pp_card');if(!c)return;const t=[...document.querySelectorAll('#main button,#main a')].find(x=>/Lab & Report/.test(x.textContent)&&x.textContent.length<30);const act=[...document.querySelectorAll('#main button.on,#main a.on,#main .on')].find(x=>/General|Billing|Lab & Report|Print & Pad|Pharmacy|Security/.test(x.textContent)&&x.textContent.length<30);const q=(document.querySelector('#main input[placeholder*="Search settings"]')||{}).value;
+  c.style.display=!act||/Lab & Report/.test(act.textContent)||(q&&/pad|pdf/i.test(q))?'':'none'},400);
+{const n=['Menu style: choose a top menu bar or a side menu bar (Settings → General → This Computer) - for all computers or only this one; the side bar shows every menu in groups with a quick "Find a menu" box and groups that open and close','Menus are now in the order of the day\'s work: New Bill → Bill List → Due List → P.Summary → Requests → Patients → Serial → Prescription → My Transaction → Cash Collection → Balance → Cash Closing → Statements; then Lab, Pharmacy, Business and Setup','Settings: the "Report PDF pad" card now shows only in the Lab & Report tab'];const e=CHANGELOG.find(x=>x.v==='2.24.3');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.24.3',d:'2026-12-14',n})}
+/* ===================== v2.24.4 — side menu bar: make it small (icons) or full, or open by itself when the mouse is on it ===================== */
+Object.assign(DEF_SET,{sideMode:'open'});
+const SIDEM={get(){let v='';try{v=localStorage.getItem('amazdiag_sidemode')||''}catch(e){}if(['open','mini','hover'].includes(v))return v;const s=S().sideMode;return ['open','mini','hover'].includes(s)?s:'open'},
+  set(v){try{localStorage.setItem('amazdiag_sidemode',v)}catch(e){}this.apply()},
+  apply(){const m=this.get();document.body.classList.toggle('sidemini',m!=='open');document.body.classList.toggle('sidehover',m==='hover')}};
+document.head.insertAdjacentHTML('beforeend',`<style id="v2244_css">
+body.sidenav #nav.rbody .stg{display:flex;align-items:center;justify-content:space-between;margin:6px 8px 2px;padding:6px 10px;border-radius:7px;color:#bae6fd;cursor:pointer;font-size:12px;font-weight:700;background:rgba(255,255,255,.06)}
+body.sidenav #nav.rbody .stg:hover{background:rgba(255,255,255,.14)}
+body.sidenav.sidemini .mainw{grid-template-columns:58px minmax(0,1fr)!important}
+body.sidenav.sidemini .ribbon{position:relative;z-index:60;transition:width .15s}
+body.sidenav.sidemini:not(.sidex) #nav.rbody a span:not(.bd),body.sidenav.sidemini:not(.sidex) #nav.rbody .sq,body.sidenav.sidemini:not(.sidex) #nav.rbody .sg{display:none!important}
+body.sidenav.sidemini:not(.sidex) #nav.rbody a{justify-content:center;margin:2px 6px!important;padding:9px 0!important;position:relative}
+body.sidenav.sidemini:not(.sidex) #nav.rbody a svg{width:19px;height:19px}
+body.sidenav.sidemini:not(.sidex) #nav.rbody a .bd{position:absolute;top:2px;right:2px;font-size:9px!important;padding:0 4px!important}
+body.sidenav.sidemini:not(.sidex) #nav.rbody .sgl{border-top:1px solid rgba(255,255,255,.08);padding-top:3px;margin-top:3px}
+body.sidenav.sidemini:not(.sidex) #nav.rbody .sg.cl+.sgl{display:block!important}
+body.sidenav.sidemini:not(.sidex) #nav.rbody .stg{justify-content:center;margin:6px 6px 2px;padding:7px 0}
+body.sidenav.sidemini:not(.sidex) #nav.rbody .stg b{display:none}
+body.sidenav.sidemini.sidex .ribbon{width:220px;box-shadow:8px 0 24px rgba(0,0,0,.25)}
+</style>`);
+{const _d=drawNav;drawNav=function(){const r=_d.apply(this,arguments);try{if(!document.body.classList.contains('sidenav'))return r;const nav=$('#nav');if(!nav||nav.querySelector('.stg'))return r;const m=SIDEM.get();
+   nav.insertAdjacentHTML('afterbegin',`<div class="stg" title="${m==='open'?'Make the menu small':'Open the menu full'}">${m==='open'?'<b>Hide menu</b><span>«</span>':'<b>Full menu</b><span>»</span>'}</div>`);
+   nav.querySelector('.stg').onclick=()=>{SIDEM.set(SIDEM.get()==='open'?(S().sideMode==='hover'?'hover':'mini'):'open');document.body.classList.remove('sidex');drawNav()};
+   $$('a',nav).forEach(a=>{if(!a.title)a.title=(a.querySelector('span')||{}).textContent||''})}catch(e){console.warn(e)}return r}}
+{let t=null;document.addEventListener('mouseover',e=>{if(!document.body.classList.contains('sidehover')||!document.body.classList.contains('sidenav'))return;const inR=e.target.closest&&e.target.closest('.ribbon');clearTimeout(t);
+  if(inR){t=setTimeout(()=>document.body.classList.add('sidex'),120)}else t=setTimeout(()=>document.body.classList.remove('sidex'),200)})}
+SIDEM.apply();setInterval(()=>SIDEM.apply(),1000);
+{const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{const mn=$('#st_mnu_pc',el);if(!mn||$('#st_sdm',el))return;
+   (mn.closest('label,.f')||mn).insertAdjacentHTML('afterend',fld('Side menu bar',`<select id="st_sdm">${opts([['open','Full (names shown)'],['mini','Small (icons only) - click » to open'],['hover','Small - opens by itself when the mouse is on it']],S().sideMode||'open')}</select>`));
+   $('#st_sdm',el).onchange=e=>{const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',sideMode:e.target.value});try{localStorage.removeItem('amazdiag_sidemode')}catch(x){}SIDEM.apply();drawNav();toast('Saved')}}catch(e){console.warn(e)}}}
+{const n=['Side menu bar: "Hide menu «" makes it small (icons only, the name shows on mouse-over) and "»" opens it full again; Settings → General → Side menu bar can also make it open by itself when the mouse is on it (auto hover)'];const e=CHANGELOG.find(x=>x.v==='2.24.4');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.24.4',d:'2026-12-14',n})}
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>

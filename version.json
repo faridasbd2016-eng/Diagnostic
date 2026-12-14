@@ -1,5 +1,5 @@
 {
-  "version": "2.24.0",
+  "version": "2.24.4",
   "date": "2026-12-14",
-  "notes": "Investigation Statements, permission for each user, report PDF on the pad, old data import can delete test data first"
+  "notes": "Side menu bar: small / full / opens on mouse-over"
 }
