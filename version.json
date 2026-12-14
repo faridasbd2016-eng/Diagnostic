@@ -1,5 +1,5 @@
 {
-  "version": "2.26.5",
-  "date": "2.26.52-14",
-  "notes": "Old software data: no empty report pages, logistic items fixed"
+  "version": "2.26.7",
+  "date": "2.26.72-14",
+  "notes": "Powered by line on every print and PDF"
 }

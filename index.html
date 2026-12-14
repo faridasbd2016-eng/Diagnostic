@@ -6964,7 +6964,7 @@ const PDFX={MM:96/25.4,next(){Print._pdf=true;clearTimeout(this._t);this._t=setT
   build(shots,pw,ph,mg,cw,ch,foot){const pt=v=>+(v*72/25.4).toFixed(2);const enc=new TextEncoder();const parts=[];let len=0;const off=[];const push=x=>{const u=typeof x==='string'?enc.encode(x):x;parts.push(u);len+=u.length};
     const n=shots.length;const fontId=3+n*3;let obj=0;const begin=id=>{off[id]=len;push(id+' 0 obj\n')};const esc2=s=>String(s).replace(/·/g,'|').replace(/[^\x20-\x7e]/g,'').replace(/([\\()])/g,'\\$1');
     push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');begin(1);push('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');begin(2);push(`<< /Type /Pages /Count ${n} /Kids [${shots.map((s,i)=>(3+i*3)+' 0 R').join(' ')}] >>\nendobj\n`);
-    shots.forEach((s,i)=>{const pid=3+i*3,cid=pid+1,iid=pid+2;const tx=foot?`BT /F1 7 Tf ${pt(mg.l)} ${pt(Math.max(3,mg.b/2-1))} Td (${esc2(foot+' · Page '+(i+1)+' of '+n)}) Tj ET`:'';
+    shots.forEach((s,i)=>{const pid=3+i*3,cid=pid+1,iid=pid+2;const tx=foot?`BT /F1 7 Tf ${pt(this._fx!=null?this._fx:mg.l)} ${pt(this._fy!=null?this._fy:Math.max(3,mg.b/2-1))} Td (${esc2(foot)}) Tj ET`:'';
       const cs=`q ${pt(cw)} 0 0 ${pt(ch)} ${pt(mg.l)} ${pt(ph-mg.t-ch)} cm /Im${i} Do Q ${tx}`;
       begin(pid);push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pt(pw)} ${pt(ph)}] /Resources << /XObject << /Im${i} ${iid} 0 R >> /Font << /F1 ${fontId} 0 R >> >> /Contents ${cid} 0 R >>\nendobj\n`);
       begin(cid);push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream\nendobj\n`);
@@ -11842,7 +11842,7 @@ const PDFPAD={want:null,cur:null,
    const sc=2,MM=this.MM;const W=Math.ceil(P.pw*MM*sc),H=Math.ceil(P.ph*MM*sc);const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(P.img,0,0,W,H);
    const u=URL.createObjectURL(new Blob([r.b],{type:'image/jpeg'}));try{const im=await PDFPAD.load(u);g.globalCompositeOperation='multiply';g.drawImage(im,Math.round(P.mg.l*MM*sc),Math.round(P.mg.t*MM*sc),Math.round(cw*MM*sc),Math.round(ch*MM*sc))}finally{URL.revokeObjectURL(u)}
    const d=c.toDataURL('image/jpeg',0.88);return {w:W,h:H,b:CB.unb64(d.split(',')[1])}};
- const _bd=PDFX.build.bind(PDFX);PDFX.build=function(shots,pw,ph,mg,cw,ch,foot){if(shots.length&&shots[0]&&shots[0].w>0&&PDFPAD.cur)return _bd(shots,pw,ph,{t:0,b:0,l:0,r:0},pw,ph,'');return _bd(shots,pw,ph,mg,cw,ch,foot)}}
+ const _bd=PDFX.build.bind(PDFX);PDFX.build=function(shots,pw,ph,mg,cw,ch,foot){if(shots.length&&shots[0]&&shots[0].w>0&&PDFPAD.cur)return _bd(shots,pw,ph,{t:0,b:0,l:0,r:0},pw,ph,PDFPAD.foot||'');return _bd(shots,pw,ph,mg,cw,ch,foot)}}
 /* ⬇ PDF buttons beside the report Print buttons */
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#dv_pdf,#vr_pdf');if(!b)return;e.preventDefault();const pr=b.id==='dv_pdf'?document.getElementById('dv_pr'):(b.closest('.modal')||document).querySelector('#vr_p');if(!pr||pr.disabled)return;PDFPAD.ask(()=>pr.click())},true);
 new MutationObserver(()=>{const a=document.getElementById('dv_pr');if(a&&!document.getElementById('dv_pdf')){const b=document.createElement('button');b.className='btn btn-o';b.id='dv_pdf';b.textContent='⬇ PDF';b.title='Report as a PDF file - on the pad, with letterhead or blank (for e-mail / WhatsApp)';if(a.disabled)b.disabled=true;a.insertAdjacentElement('afterend',b)}
@@ -12616,6 +12616,41 @@ setTimeout(()=>MSFIX.run(),4000);setInterval(()=>MSFIX.run(),60000);
  'Old software logistic items (Vacutainer, needle, urine pot) come as logistic charges, not as reports, and each keeps its own name; data imported before is repaired by itself once',
  'Old software import also brings each test\'s specimen (Blood, Urine …), so the vacutainer / urine container is added correctly on new bills'];
  const e=CHANGELOG.find(x=>x.v==='2.26.5');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.5',d:'2026-12-14',n})}
+
+/* ===================== v2.26.6 — bar charts: sharp at any screen size, short amounts that never overlap, tooltip, average line ===================== */
+document.head.insertAdjacentHTML('beforeend',`<style id="v2266_css">.bch{position:relative;width:100%;min-height:240px}.bch svg{display:block;width:100%;height:auto;overflow:visible}
+.bch .bcr{transition:opacity .15s}.bch .bcr:hover{opacity:.82;cursor:pointer}
+.bch-tip{position:absolute;pointer-events:none;background:#0f172a;color:#fff;font-size:12.5px;padding:6px 10px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-100%);box-shadow:0 6px 18px rgba(15,23,42,.25);display:none;z-index:5}
+.bch-tip b{display:block;font-size:14px}.bch-tip:after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-top-color:#0f172a;border-bottom:0}</style>`);
+const shortTk=v=>{v=num(v);const a=Math.abs(v);if(a>=10000000)return (v/10000000).toFixed(a>=100000000?0:1).replace(/\.0$/,'')+'Cr';if(a>=100000)return (v/100000).toFixed(a>=1000000?1:2).replace(/\.?0+$/,'')+'L';if(a>=1000)return (v/1000).toFixed(a>=10000?0:1).replace(/\.0$/,'')+'K';return String(Math.round(v))};
+barChart=function(data){const id='bc'+Math.random().toString(36).slice(2,8);(window.__bch=window.__bch||{})[id]=(data||[]).map(d=>({l:String(d.l),v:num(d.v)}));setTimeout(BCH.drawAll,0);return `<div class="bch" id="${id}"></div>`};
+const BCH={drawAll(){document.querySelectorAll('.bch').forEach(el=>{if(!el._ro){el._ro=new ResizeObserver(()=>BCH.draw(el));el._ro.observe(el)}BCH.draw(el)})},
+  draw(el){const data=(window.__bch||{})[el.id];if(!data)return;const W=Math.max(280,Math.round(el.clientWidth));if(el._w===W)return;el._w=W;
+    const n=data.length||1,H=Math.max(210,Math.min(300,Math.round(W*.26))),pl=52,pr=12,pt=30,pb=30,ch=H-pt-pb,cw=W-pl-pr;
+    const max=Math.max(1,...data.map(d=>d.v));const mx=(typeof niceMax==='function'?niceMax(max):max*1.1);const bw=cw/n,w=Math.max(4,Math.min(46,bw*.62));
+    const acc=getComputedStyle(document.body).getPropertyValue('--acc').trim()||'#0d9488';const gid=el.id+'g';
+    const nz=data.filter(d=>d.v>0);const avg=nz.length?nz.reduce((a,d)=>a+d.v,0)/nz.length:0;const top=Math.max(...data.map(d=>d.v));
+    const showVal=bw>=34;const lblEvery=bw>=22?1:bw>=12?2:Math.ceil(24/bw);
+    let g=`<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${acc}" stop-opacity=".95"/><stop offset="1" stop-color="${acc}" stop-opacity=".45"/></linearGradient></defs>`;
+    for(let i=0;i<=4;i++){const y=pt+ch-ch*i/4;g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="${i?'#e8edf3':'#cbd5e1'}" ${i?'stroke-dasharray="3 4"':''}/><text x="${pl-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#64748b">${shortTk(mx*i/4)}</text>`}
+    data.forEach((d,i)=>{const h=Math.max(0,ch*d.v/mx),x=pl+i*bw+(bw-w)/2,y=pt+ch-h;const best=d.v>0&&d.v===top;
+      g+=`<rect class="bcr" data-i="${i}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="${Math.min(6,w/3)}" fill="${best?acc:`url(#${gid})`}"/>`;
+      if(i%lblEvery===0||i===n-1)g+=`<text x="${(x+w/2).toFixed(1)}" y="${H-10}" text-anchor="middle" font-size="11" fill="#475569">${esc(d.l)}</text>`;
+      if(d.v&&showVal)g+=`<text x="${(x+w/2).toFixed(1)}" y="${(y-6).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="${best?800:600}" fill="${best?acc:'#334155'}">${shortTk(d.v)}</text>`});
+    if(avg>0&&nz.length>1){const y=pt+ch-ch*avg/mx;g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="6 4"/><line x1="${W-pr-104}" x2="${W-pr-84}" y1="9" y2="9" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 3"/><text x="${W-pr}" y="13" text-anchor="end" font-size="11" font-weight="700" fill="#b45309">Average ${shortTk(avg)}</text>`}
+    el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}</svg><div class="bch-tip"></div>`;const tip=el.querySelector('.bch-tip');
+    el.querySelectorAll('.bcr').forEach(r=>{r.onmouseenter=()=>{const d=data[+r.dataset.i];tip.innerHTML=`${esc(d.l)}<b>Tk ${money(d.v)}</b>`;tip.style.left=(+r.getAttribute('x')+ +r.getAttribute('width')/2)+'px';tip.style.top=(+r.getAttribute('y')-8)+'px';tip.style.display='block'};r.onmouseleave=()=>tip.style.display='none'})}};
+new MutationObserver(()=>{if(document.querySelector('.bch:empty'))BCH.drawAll()}).observe(document.body,{childList:true,subtree:true});
+{const n=['Charts (Business Analysis, Dashboard and others): drawn sharp at the real screen width, amounts written short (72.4K, 1.02L) so they never overlap or get cut, the best day is darker, a dashed line shows the average, and pointing at a bar shows the full amount; colours follow the theme'];const e=CHANGELOG.find(x=>x.v==='2.26.6');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.6',d:'2026-12-14',n})}
+
+/* ===================== v2.26.7 — "Printed by … · Powered by AMAZ ERP Solution" on every print and every PDF ===================== */
+const PSTAMP=()=>{try{const u=Auth.user;const who=u?(u.name||u.username)+(ROLES[u.role]?' ('+ROLES[u.role]+')':''):'';return (who?'Printed by: '+who+'  ·  ':'Printed: ')+fmtDT(Date.now())+'  ·  Powered by AMAZ ERP Solution'}catch(e){return 'Powered by AMAZ ERP Solution'}};
+{const _b=PDFX.build;PDFX.build=function(shots,pw,ph,mg,cw,ch,foot){const on=S().printStamp!==false;const P=PDFPAD.cur;const t=on?PSTAMP():'';
+  if(P){PDFPAD.foot=t;this._fx=P.mg.l;this._fy=Math.max(4,P.mg.b-6)}else{PDFPAD.foot='';this._fx=null;this._fy=null}
+  try{return _b.call(this,shots,pw,ph,mg,cw,ch,P?foot:t)}finally{PDFPAD.foot='';this._fx=null;this._fy=null}}}
+/* turn the line on once on every computer (it can still be turned off in Settings → Print & Pad) */
+setTimeout(()=>{try{if(Auth.user&&!S().stampOn1){setSet({printStamp:true,stampOn1:1})}}catch(e){}},5000);
+{const n=['Every print and every PDF (reports, invoices, money receipts, statements, prescriptions …) now has the bottom line "Printed by … · date and time · Powered by AMAZ ERP Solution" - also report PDFs made on the pad, blank or with letterhead; no page number'];const e=CHANGELOG.find(x=>x.v==='2.26.7');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.7',d:'2026-12-14',n})}
 
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
