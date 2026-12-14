@@ -1,5 +1,5 @@
 {
-  "version": "2.25.1",
+  "version": "2.26.0",
   "date": "2026-12-14",
-  "notes": "Old software import brings everything (commission, rates, X-ray reports, expenses, staff, users, reagents)"
+  "notes": "Compact filters, receipt with tests, staff departments, USG/X-ray signatures, problem report, AI assistant, themes and fonts"
 }

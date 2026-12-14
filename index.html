@@ -1270,7 +1270,7 @@ SCREENS.lab={t:'Lab Worklist',st:null,render(el){const st=this.st||(this.st={fro
   $('#lb_k').innerHTML=[['pending','Pending','#f1f5f9'],['collected','Sample Collected','#dbeafe'],['done','Result Ready','#fef3c7'],['verified','Verified','#dcfce7'],['delivered','Delivered','#e0e7ff']].map(([k,t,c])=>`<div class="kpi" style="--c:${c}"><small>${t}</small><b>${cntS(k)}</b></div>`).join('');
   const rows=inRange.filter(r=>!st.status||(st.status==='open'?(r.status==='pending'||r.status==='collected'):r.status===st.status)).sort((a,b)=>b.ts-a.ts||String(a.testName).localeCompare(b.testName));
   const B=id=>DB.get('bills',id)||{pat:{},no:'-'};
-  dataTable($('#lb_tb',el),{key:'lab',rows,cols:[{t:'Bill No',v:r=>B(r.billId).no,h:r=>`<a class="ib" data-act="vb" data-id="${r.billId}">${esc(B(r.billId).no)}</a><br><small class="muted">${fmtD(r.date)}</small>`},
+  dataTable($('#lb_tb',el),{key:'lab',rows,cols:[{t:'Bill No',v:r=>B(r.billId).no,h:r=>`<a class="ib" data-act="vb" data-id="${r.billId}">${esc(B(r.billId).no)}</a><br><small class="muted">${fmtD(r.date)}</small>`},{t:'Patient ID',v:r=>B(r.billId).pat.pid||'',h:r=>`<b style="font-size:12.5px">${esc(B(r.billId).pat.pid||'')}</b>`},
     {t:'Patients',v:r=>B(r.billId).pat.name,h:r=>{const b=B(r.billId);return `<b>${esc(b.pat.name)}</b><br><small class="muted">${esc(ageStr(b.pat))} · ${esc(sexStr(b.pat.sex))}</small>`}},
     {t:'Test',v:r=>r.testName,h:r=>`${esc(r.testName)}${r.amendedAt?' <span class="tag">Amended</span>':''}${r.crit?' <span class="bdg b-due" title="Critical value">⚠ Critical</span>':''}`},{t:'Department',v:r=>deptName(r.deptId)},{t:'Status',v:r=>STATUS[r.status],h:r=>badge(r.status)},
     {t:'Delivery',v:r=>B(r.billId).dlvDate,h:r=>{const b=B(r.billId);const late=b.dlvDate&&b.dlvDate<today()&&['pending','collected'].includes(r.status);return `<span class="${late?'err':''}">${fmtD(b.dlvDate)} ${t12(b.dlvTime)}</span>`}},
@@ -2203,7 +2203,7 @@ SCREENS.staff={t:'Staff and Salary',tab:'sheet',month:today().slice(0,7),render(
   if(this.tab==='list'){
     box.innerHTML='<div class="card" id="sf_tb" style="padding:10px 14px"></div>';
     const rawStaff=DB.all('staff').sort((a,b)=>{
-      const rA=num(a.rank)||staffDeptRank(a.dept);const rB=num(b.rank)||staffDeptRank(b.dept);
+      const rA=staffSortKey(a);const rB=staffSortKey(b);
       if(rA!==rB)return rA-rB;
       return String(a.name).localeCompare(b.name);
     });
@@ -2239,7 +2239,7 @@ SCREENS.staff={t:'Staff and Salary',tab:'sheet',month:today().slice(0,7),render(
   payRec.rows=payRec.rows||{};
 
   const activeStaff=DB.all('staff').filter(s=>s.active!==false||staffPaid(s.id,ym)>0).sort((a,b)=>{
-    const rA=num(a.rank)||staffDeptRank(a.dept);const rB=num(b.rank)||staffDeptRank(b.dept);
+    const rA=staffSortKey(a);const rB=staffSortKey(b);
     if(rA!==rB)return rA-rB;
     const dA=String(a.dept||'Admin & Director').localeCompare(String(b.dept||'Admin & Director'));
     if(dA!==0)return dA;
@@ -9520,8 +9520,9 @@ rxPrint=withPaperLayout('rx',withPad('rx',rxCore));
 /* ---------- MONEY RECEIPT (due collection) ---------- */
 function rcptCore(payId){const p=DB.get('payments',payId);if(!p)return;const b=DB.get('bills',p.billId);if(!b)return;const paid=Idx.paid(b.id),due=billDue(b);const pat=b.pat||{};const dNow=r2(sum((b.dueDisc||[]).filter(x=>num(x.ts)<=num(p.ts)+1000&&num(p.ts)-num(x.ts)<600000),x=>num(x.amt)));
   const body=`${LH_MARK}<div class="pg-fill"><div class="pg-main iv"><div class="iv-top"><div class="iv-bc">${barcodeSVG(b.no,26,1.2)}<div class="iv-bn">${esc(b.no)}</div></div><div class="iv-tt"><span>MONEY RECEIPT</span></div><div class="iv-dt"><div><b>Receipt No:</b> ${esc(String(p.id).slice(-8).toUpperCase())}</div><div><b>Date:</b> ${fmtDT(p.ts)}</div></div></div>
-   <table class="iv-pi"><tr><th>Bill No</th><td><b>${esc(b.no)}</b></td><th>Bill Date</th><td>${fmtD(b.date)}</td></tr><tr><th>Patient Name</th><td><b>${esc(pat.name||'')}</b></td><th>Patient ID</th><td>${esc(pat.pid||'')}</td></tr><tr><th>Mobile</th><td>${esc(pat.phone||'')}</td><th>Payment Mode</th><td>${esc(p.mode||'')}</td></tr></table>
-   <table class="iv-it"><tbody>${num(b.disc)?`<tr><td>Total Bill Amount</td><td style="text-align:right">${money(r2(num(b.net)+num(b.disc)))}</td></tr><tr><td>Discount${dNow?` <small>(Tk ${money(dNow)} given with this receipt)</small>`:''}</td><td style="text-align:right">${money(b.disc)}</td></tr>`:''}<tr><td>Net Bill Amount</td><td style="text-align:right">${money(b.net)}</td></tr><tr><td>Paid Before This Receipt</td><td style="text-align:right">${money(paid-num(p.amount))}</td></tr><tr><td><b>Amount Received Now</b></td><td style="text-align:right;font-size:14px"><b>${money(p.amount)}</b></td></tr><tr><td><b>Due After This Payment</b></td><td style="text-align:right"><b>${money(due)}</b></td></tr></tbody></table>
+   <table class="iv-pi"><tr><th>Bill No</th><td><b>${esc(b.no)}</b></td><th>Bill Date</th><td>${fmtD(b.date)}</td></tr><tr><th>Patient Name</th><td><b>${esc(pat.name||'')}</b></td><th>Patient ID</th><td>${esc(pat.pid||'')}</td></tr><tr><th>Mobile</th><td>${esc(pat.phone||'')}</td><th>Payment Mode</th><td>${esc(p.mode||'')}</td></tr><tr><th>Age / Sex</th><td>${esc(ageStr(pat))} / ${esc(sexStr(pat.sex))}</td><th>Delivery</th><td>${esc(fmtD(b.dlvDate)+' '+t12(b.dlvTime))}</td></tr><tr><th>Refd. By</th><td colspan="3"><b>${esc(refFull(b))}</b></td></tr></table>
+   <table class="iv-it"><thead><tr><th style="width:8%;text-align:center">SL</th><th style="width:15%">Code</th><th>Investigation / Service</th><th style="width:20%;text-align:right">Amount (Tk)</th></tr></thead><tbody>${(b.items||[]).map((i,n)=>`<tr><td style="text-align:center">${n+1}</td><td>${esc(i.code||'')}</td><td>${esc(i.name)}</td><td style="text-align:right">${money(i.price)}</td></tr>`).join('')}</tbody></table>
+   <table class="iv-it" style="margin-top:6px"><tbody>${num(b.disc)?`<tr><td>Total Bill Amount</td><td style="text-align:right">${money(r2(num(b.net)+num(b.disc)))}</td></tr><tr><td>Discount${dNow?` <small>(Tk ${money(dNow)} given with this receipt)</small>`:''}</td><td style="text-align:right">${money(b.disc)}</td></tr>`:''}<tr><td>Net Bill Amount</td><td style="text-align:right">${money(b.net)}</td></tr><tr><td>Paid Before This Receipt</td><td style="text-align:right">${money(paid-num(p.amount))}</td></tr><tr><td><b>Amount Received Now</b></td><td style="text-align:right;font-size:14px"><b>${money(p.amount)}</b></td></tr><tr><td><b>Due After This Payment</b></td><td style="text-align:right"><b>${money(due)}</b></td></tr></tbody></table>
    <div style="margin-top:6px;font-size:11.5px"><b>In Words:</b> ${esc(inWords(p.amount))}</div><div class="iv-stw"><span class="iv-st ${due<=0?'paid':'due'}">${due<=0?'PAID':'DUE'}${due>0?`<small>Tk ${money(due)}</small>`:''}</span></div></div>
    <div class="pg-end"><div class="sig iv-sig"><div><b>Received By: ${esc(p.by||'')}</b></div><div><b>Authorized Signature</b></div></div></div></div>`;
   Print.go(body,{page:'A5',title:'Receipt '+b.no})}
@@ -11775,8 +11776,7 @@ SCREENS.invst={t:'Investigation Statements',st:{rep:'',from:today(),to:today(),r
   if(st.rep==='col')f.push(fld('Status',`<select id="is_s">${opts([['','All'],['Paid','Paid'],['Due','Due']],st.stt)}</select>`));
   if(st.rep==='twi'||st.rep==='tlist')f.push(fld('Department',`<select id="is_d">${opts([['','All']].concat(sortedDepts().map(d=>[d.id,d.name])),st.dept)}</select>`));
   if(st.rep==='tlist')f.push(fld('Status',`<select id="is_a">${opts([['on','Active'],['off','Inactive'],['all','All']],st.tact)}</select>`));
-  el.innerHTML=`<div class="card"><div class="row" style="align-items:flex-end;flex-wrap:wrap;gap:8px"><button class="btn btn-o" id="is_bk">← All statements</button><b style="font-size:16px">${esc(R.t)}</b><span class="sp"></span><button class="btn btn-o" id="is_x">⬇ Excel</button><button class="btn btn-a" id="is_pr">🖨 Print</button></div>
-    <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px;align-items:flex-end">${f.join('')}${st.rep!=='tlist'?'<button class="btn btn-o" id="is_td">Today</button><button class="btn btn-o" id="is_mo">This month</button>':''}</div></div><div class="card"><div id="is_tb" class="twrap"></div></div>`;
+  el.innerHTML=`<div class="card"><div class="row" style="align-items:flex-end;flex-wrap:wrap;gap:8px"><button class="btn btn-o" id="is_bk" title="All statements">← All</button><b style="font-size:14px;align-self:center;margin-right:2px;max-width:150px">${esc(R.t)}</b>${f.join('')}${st.rep!=='tlist'?'<button class="btn btn-o" id="is_td">Today</button><button class="btn btn-o" id="is_mo">This month</button>':''}<span class="sp"></span><button class="btn btn-o" id="is_x">⬇ Excel</button><button class="btn btn-a" id="is_pr">🖨 Print</button></div></div><div class="card"><div id="is_tb" class="twrap"></div></div>`;
   const D=IST.build(st.rep,st);const cs=D.cols;const cell=(c,r)=>c.bill?`<a class="ib" data-v="${esc(r.id)}">${esc(r[c.k])}</a>`:esc(c.m&&r[c.k]!==''&&r[c.k]!=null?money(r[c.k]):r[c.k]??'');
   $('#is_tb',el).innerHTML=`<table class="tbl"><thead><tr>${cs.map(c=>`<th class="${c.m?'r':''}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${D.groups.map(g=>`${g.name?`<tr><td colspan="${cs.length}" style="font-weight:800;color:#0f766e;background:#f0fdfa">${esc(g.name)}</td></tr>`:''}${g.rows.map(r=>`<tr${r.stt==='Due'?' style="background:#fff7ed"':''}>${cs.map(c=>`<td class="${c.m?'r':''}">${cell(c,r)}</td>`).join('')}</tr>`).join('')}${g.sub?`<tr style="font-weight:700;background:#f8fafc">${cs.map(c=>`<td class="${c.m?'r':''}">${esc(c.m&&g.sub[c.k]!=null?money(g.sub[c.k]):g.sub[c.k]??'')}</td>`).join('')}</tr>`:''}`).join('')||`<tr><td colspan="${cs.length}" class="muted" style="text-align:center">No data found</td></tr>`}</tbody>${D.total?`<tfoot><tr style="font-weight:800">${cs.map(c=>`<td class="${c.m?'r':''}">${esc(c.m&&D.total[c.k]!=null?money(D.total[c.k]):D.total[c.k]??'')}</td>`).join('')}</tr></tfoot>`:''}</table>`;
   $('#is_tb',el).onclick=e=>{const a=e.target.closest('[data-v]');if(a)viewBill(a.dataset.v)};
@@ -12111,6 +12111,314 @@ const SG_AB={'Front Desk':'FD','Cash & Due':'C&D','Lab':'LAB','Pharmacy':'PH','A
 
 /* ===================== v2.25.1 — old software import brings everything ===================== */
 {const n=['Old software import (MEDISpa .sql) now brings everything the client used: the doctor commission of every bill, the media commission rates (per department), X-ray / USG text reports, expenses, staff, users (login stays off until a new password is given), reagents and lab items, and all old tests with their rates; it shows a check that the old collection equals the payments brought','"Delete the data now in this software first" can also delete the trial doctors / media / P.O, income-expense entries, staff, corporate clients and lab items, so only the client\'s data stays - on every computer and in the cloud','The old medicine name list (about 28,600 names) can be added for prescriptions if wanted'];const e=CHANGELOG.find(x=>x.v==='2.25.1');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.25.1',d:'2026-12-14',n})}
+
+/* ===================== v2.26.0 — client requests: compact filters, auto columns, receipt with tests, staff departments, USG / X-ray signatures, problem report, AI assistant, themes, fonts ===================== */
+Object.assign(DEF_SET,{theme:'default',uiFont:'segoe',aiProv:'gemini',aiModel:'',aiApiKey:''});
+document.head.insertAdjacentHTML('beforeend',`<style id="v2260_css">
+/* 1) compact filter bars on every list / report page */
+#main .card>.row:has(>label.f){gap:6px 8px!important;align-items:flex-end!important;flex-wrap:wrap!important;row-gap:6px!important}
+#main .card>.row>label.f{margin:0!important;flex:0 1 auto;min-width:0;width:auto}
+#main .card>.row>label.f>span{font-size:11px!important;margin:0 0 2px!important;line-height:1.2;white-space:nowrap;display:block}
+#main .card>.row>label.f>input,#main .card>.row>label.f>select{height:32px!important;min-height:32px!important;padding:3px 8px!important;font-size:13px!important}
+#main .card>.row>label.f>input[type=date]{width:128px!important;padding-right:4px!important}
+#main .card>.row>label.f>input[type=month]{width:150px!important}
+#main .card>.row>label.f>select{min-width:100px;max-width:170px;width:auto!important}
+#main .card>.row>label.f>input:not([type=date]):not([type=month]):not([type=checkbox]){width:104px}
+#main .card>.row:has(>label.f)>b{max-width:180px;line-height:1.25;font-size:14px!important}
+#main .card>.row:has(>label.f)>.btn{height:32px;min-height:32px;padding:4px 10px!important;font-size:13px!important}
+#main .card>.row:has(>label.f)>.sp{min-width:0!important}
+#main .card>.row:has(>label.f)>b{align-self:center}
+#main .card:has(>.row>label.f):not(:has(table)),#main .card:has(>.row>label.f):has(>.row:only-child){padding:8px 12px!important;margin-bottom:8px!important}
+#main>.hintbar,#main .hintbar{padding:5px 12px!important;margin-bottom:8px!important;font-size:12.5px!important}
+#main .kpi{padding:8px 12px!important}#main .kpi b{font-size:20px!important}
+.psx .psf label.f,.psx .psf .f{flex:0 1 150px!important;max-width:170px!important;min-width:110px!important}
+.psx .psf label.f:has(#ps_q){flex:0 1 210px!important;max-width:240px!important}
+.psx .psf label.f:has(input[type=date]){flex:0 0 136px!important;min-width:136px!important}
+.psx .psf .ps-mv b{font-size:12.5px!important;max-width:210px;overflow:hidden;text-overflow:ellipsis}
+.psx .psf .ps-mv{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.psx .psf .ps-mv .ch{display:none}
+/* 4) table columns fit their text: numbers never cut, wide tables scroll sideways */
+.tbl th{white-space:nowrap}
+.tbl td.r,.tbl th.r,.tbl tfoot td,.tbl tfoot th{white-space:nowrap}
+.psx #ps_tb table{table-layout:auto!important}
+.psx #ps_tb th{width:auto!important}
+.psx #ps_tb td:nth-child(n+5):nth-child(-n+8),.psx #ps_tb th:nth-child(n+5):nth-child(-n+8),.psx #ps_tb tfoot td{white-space:nowrap!important;overflow:visible!important}
+.psx #ps_tb td:nth-child(4) .clp{min-width:150px;max-width:260px}
+.psx #ps_tb td:nth-child(9) .clp{min-width:110px;max-width:190px}
+.psx #ps_tb td:nth-child(10) .clp,.psx #ps_tb td:nth-child(11) .clp,.psx #ps_tb td:nth-child(12) .clp{min-width:70px;max-width:130px}
+.psx #ps_tb td:nth-child(2){min-width:120px}
+.psx #ps_tb .twrap{overflow:auto!important}
+/* 3) New Bill: labels take less room, Gender always shows the full word */
+body .bfc .nb .frm.bf3 label.f:not([style*="none"]),body .bfc label.f:has(#tsrch){grid-template-columns:86px minmax(0,1fr)!important}
+body .bfc .nb .frm.bf3 label.f>span{white-space:normal!important}
+body .bfc .nb .frm.bf3 .bf3pair{grid-template-columns:max-content minmax(0,1fr)!important}
+body .bfc .nb .frm.bf3 .bf3pair label.f:has(#bf_sex){grid-template-columns:auto auto!important}
+body .bfc .nb .frm.bf3 #bf_sex{min-width:6.7em!important;width:6.7em!important;padding-left:5px!important;padding-right:14px!important}
+body .bfc .nb .frm.bf3{grid-template-columns:minmax(0,.9fr) minmax(0,.95fr) minmax(0,1.15fr)!important}
+body .bfc .nb .frm.bf3 #bf_dd{padding-left:4px!important;padding-right:2px!important;font-size:13px!important}
+/* 8) Sale (POS) uses the whole height */
+.phx .pos2{height:var(--posH,auto);align-items:stretch}
+.phx .pos2>div:first-child{display:flex;flex-direction:column;min-height:0}
+.phx .pos2 .phres{flex:1 1 auto;max-height:none!important;height:auto!important;min-height:0;overflow:auto}
+.phx .pos2 .cart{display:flex;flex-direction:column;min-height:0;height:100%}
+.phx .pos2 .cart .pcl{flex:1 1 auto;min-height:60px;overflow:auto}
+/* problem report + AI buttons */
+.tbx{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:3px 8px;font-weight:800;font-size:13px;cursor:pointer;color:#0f766e;margin-right:6px;line-height:1.2;white-space:nowrap}
+.tbx:hover{background:#f0fdfa}
+#aib{color:#7c3aed;border-color:#c4b5fd}#aib:hover{background:#f5f3ff}
+#prb{color:#b45309;border-color:#fcd34d}#prb:hover{background:#fffbeb}
+.aip{position:fixed;right:12px;top:64px;bottom:40px;width:min(440px,94vw);background:#fff;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.25);z-index:9000;display:flex;flex-direction:column;overflow:hidden}
+.aip .aih{display:flex;align-items:center;gap:8px;padding:10px 12px;background:linear-gradient(90deg,#7c3aed,#4f46e5);color:#fff}
+.aip .aih b{flex:1;font-size:15px}.aip .aih button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:7px;padding:3px 9px;cursor:pointer}
+.aip .aiq{display:flex;flex-wrap:wrap;gap:5px;padding:8px 10px;border-bottom:1px solid #e2e8f0;background:#faf5ff}
+.aip .aiq a{font-size:12px;padding:3px 9px;border:1px solid #ddd6fe;border-radius:14px;background:#fff;cursor:pointer;color:#5b21b6}
+.aip .aiq a:hover{background:#ede9fe}
+.aip .aim{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:#f8fafc}
+.aip .aim .u,.aip .aim .a{max-width:92%;padding:8px 11px;border-radius:12px;white-space:pre-wrap;line-height:1.5;font-size:13.5px}
+.aip .aim .u{align-self:flex-end;background:#4f46e5;color:#fff;border-bottom-right-radius:3px}
+.aip .aim .a{align-self:flex-start;background:#fff;border:1px solid #e2e8f0;border-bottom-left-radius:3px}
+.aip .aim .a.err{border-color:#fca5a5;background:#fef2f2;color:#991b1b}
+.aip .aim .cp{font-size:11px;color:#6d28d9;cursor:pointer;margin-top:4px;display:inline-block}
+.aip .aif{display:flex;gap:6px;padding:8px 10px;border-top:1px solid #e2e8f0}
+.aip .aif textarea{flex:1;resize:none;height:58px;border:1px solid #cbd5e1;border-radius:9px;padding:6px 9px;font-size:13.5px}
+.aip .aif button{background:#4f46e5;color:#fff;border:0;border-radius:9px;padding:0 14px;font-weight:700;cursor:pointer}
+.prshot{max-width:100%;max-height:300px;border:1px solid #cbd5e1;border-radius:8px;display:block;margin:6px 0;cursor:zoom-in}
+.tkimg{width:64px;height:40px;object-fit:cover;border:1px solid #cbd5e1;border-radius:4px;cursor:zoom-in;vertical-align:middle}
+.sdm{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}.sdm h4{margin:0 0 6px;font-size:13px;color:#0f766e;text-transform:uppercase;letter-spacing:.6px}
+.sdm .sdr{display:flex;gap:5px;align-items:center;margin-bottom:5px}.sdm .sdr input{flex:1;height:32px;padding:3px 8px}.sdm .sdr select{height:32px;width:96px}
+.sdm .sdr button{height:30px;min-width:30px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;cursor:pointer}
+.sdm .sdr button.x{color:#dc2626}
+@media(max-width:760px){.sdm{grid-template-columns:1fr}}
+/* 12) themes */
+body[data-thm]:not([data-thm="default"]) .btn-a,body[data-thm]:not([data-thm="default"]) .btn.pri{background:var(--acc)!important;border-color:var(--acc)!important}
+body[data-thm]:not([data-thm="default"]) #nav.rbody a:not(.on){background:linear-gradient(var(--t3),var(--t4))!important;border-color:var(--t5)!important;color:var(--pri)!important}
+body[data-thm]:not([data-thm="default"]) #nav.rbody a.on{background:linear-gradient(var(--acc),var(--acc3))!important;border-color:var(--acc3)!important;color:#fff!important}
+body[data-thm]:not([data-thm="default"]) #rtabs a.on{color:var(--pri)!important;border-top:3px solid var(--acc)}
+body[data-thm]:not([data-thm="default"]) .hintbar{background:linear-gradient(90deg,var(--t3),#fff)!important;border-color:var(--t5)!important}
+body[data-thm]:not([data-thm="default"]) .tbl thead th{background:var(--t3)!important}
+body[data-thm]:not([data-thm="default"]) .blogo,body[data-thm]:not([data-thm="default"]) .avatar{background:linear-gradient(135deg,var(--acc2),var(--acc))!important}
+body.sidenav[data-thm]:not([data-thm="default"]) .ribbon,body.sidenav[data-thm]:not([data-thm="default"]) #nav.rbody{background:linear-gradient(180deg,var(--pri),var(--pri2))!important}
+body.sidenav[data-thm]:not([data-thm="default"]) #nav.rbody a:not(.on){background:transparent!important;border-color:transparent!important;color:#e2e8f0!important}
+body.sidenav[data-thm]:not([data-thm="default"]) #nav.rbody a.on{background:var(--acc)!important;color:#fff!important}
+body[data-thm]:not([data-thm="default"]) a.ib,body[data-thm]:not([data-thm="default"]) .tabs a.on{color:var(--acc3)}
+body[data-thm]:not([data-thm="default"]) .tabs a.on{border-bottom-color:var(--acc)!important}
+</style>`);
+
+/* ---------- 12, 13) themes and fonts ---------- */
+const THEMES={default:['Navy and Teal (standard)'],ocean:['Ocean Blue','#0c2d57','#123e73','#1d4f91','#2563eb','#3b82f6','#1d4ed8','#eff6ff','#dbeafe','#93c5fd','#eef3fa'],
+ emerald:['Emerald Green','#063b2c','#0a4d3a','#0f5d47','#059669','#10b981','#047857','#ecfdf5','#d1fae5','#6ee7b7','#eef5f1'],
+ purple:['Royal Purple','#2e1065','#3b1580','#4c1d95','#7c3aed','#8b5cf6','#6d28d9','#f5f3ff','#ede9fe','#c4b5fd','#f3f1f9'],
+ maroon:['Hospital Maroon','#4a0a1c','#5f0f25','#7f1d3a','#be123c','#e11d48','#9f1239','#fff1f2','#ffe4e6','#fda4af','#f8f0f2'],
+ slate:['Slate Gray','#1e293b','#273449','#334155','#475569','#64748b','#334155','#f8fafc','#e2e8f0','#cbd5e1','#eef1f5'],
+ sunset:['Sunset Orange','#3b1406','#4f1c09','#7c2d12','#ea580c','#f97316','#c2410c','#fff7ed','#ffedd5','#fdba74','#f8f2ec'],
+ sky:['Sky Cyan','#083344','#0b4257','#155e75','#0891b2','#06b6d4','#0e7490','#ecfeff','#cffafe','#67e8f9','#edf6f8']};
+const FONTS={segoe:['Segoe UI (Windows standard)','"Segoe UI","Nirmala UI","Noto Sans Bengali",system-ui,sans-serif'],
+ inter:['Inter (modern)','Inter,"Segoe UI","Nirmala UI",sans-serif','Inter:wght@400;500;600;700;800'],
+ roboto:['Roboto (Android / Google)','Roboto,"Segoe UI","Nirmala UI",sans-serif','Roboto:wght@400;500;700;900'],
+ opensans:['Open Sans','"Open Sans","Segoe UI","Nirmala UI",sans-serif','Open+Sans:wght@400;500;600;700;800'],
+ notosans:['Noto Sans (English + Bangla)','"Noto Sans","Noto Sans Bengali","Segoe UI",sans-serif','Noto+Sans:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;600;700'],
+ poppins:['Poppins (rounded)','Poppins,"Segoe UI","Nirmala UI",sans-serif','Poppins:wght@400;500;600;700'],
+ calibri:['Calibri (Office)','Calibri,Carlito,"Segoe UI","Nirmala UI",sans-serif'],
+ arial:['Arial','Arial,Helvetica,"Nirmala UI",sans-serif'],
+ tahoma:['Tahoma (compact)','Tahoma,Verdana,"Nirmala UI",sans-serif'],
+ verdana:['Verdana (large, clear)','Verdana,Tahoma,"Nirmala UI",sans-serif']};
+const LOOK={pcKey:'amazdiag_look',pc(){try{return JSON.parse(localStorage.getItem(this.pcKey)||'{}')}catch(e){return {}}},
+  setPc(o){try{localStorage.setItem(this.pcKey,JSON.stringify({...this.pc(),...o}))}catch(e){}this.apply()},
+  cur(){const s=S(),p=this.pc();return {theme:p.theme||s.theme||'default',font:p.font||s.uiFont||'segoe'}},_last:'',
+  apply(){const c=this.cur();const k=c.theme+'|'+c.font;if(k===this._last)return;this._last=k;const T=THEMES[c.theme]||THEMES.default;const r=document.documentElement.style;
+    document.body.setAttribute('data-thm',THEMES[c.theme]?c.theme:'default');
+    const V=['--pri','--pri2','--pri3','--acc','--acc2','--acc3','--t3','--t4','--t5','--bg'];
+    if(T.length>1){V.forEach((v,i)=>r.setProperty(v,T[i+1]));r.setProperty('--accl',T[8])}else{V.forEach(v=>r.removeProperty(v));r.removeProperty('--accl')}
+    const F=FONTS[c.font]||FONTS.segoe;let st=document.getElementById('uifont');if(!st){st=document.createElement('style');st.id='uifont';document.head.appendChild(st)}
+    st.textContent=c.font==='segoe'?'':`body,button,input,select,textarea,.aip{font-family:${F[1]}!important}`;
+    let ln=document.getElementById('uifontl');if(F[2]){if(!ln){ln=document.createElement('link');ln.id='uifontl';ln.rel='stylesheet';document.head.appendChild(ln)}const h='https://fonts.googleapis.com/css2?family='+F[2]+'&display=swap';if(ln.href!==h)ln.href=h}else if(ln)ln.remove()}};
+setTimeout(()=>{try{LOOK.apply()}catch(e){}},0);setInterval(()=>{try{LOOK.apply()}catch(e){}},3000);
+
+/* ---------- 1) Due List / P.Summary: the list title and its buttons go up into the empty space of the filter bar ---------- */
+{const _p=psumRender;psumRender=function(el,o){const r=_p.apply(this,arguments);try{const psf=el.querySelector('.psf');const ch=el.querySelector('.card+.card>.ch, .card .ch');
+   if(psf&&ch&&!psf.querySelector('.ps-mv')){const w=document.createElement('div');w.className='ps-mv';const t=ch.childNodes[0]&&ch.childNodes[0].nodeType===3?ch.childNodes[0].textContent.trim():'';
+     w.innerHTML=`<b style="font-size:13.5px;white-space:nowrap">${esc(t)}</b>`;[...ch.children].forEach(c=>{if(!c.classList.contains('sp'))w.appendChild(c)});ch.style.display='none';(psf.querySelector('.r2')||psf).appendChild(w)}}catch(e){console.warn(e)}return r}}
+
+/* ---------- 7) Cash Closing: Reset button ---------- */
+{const _r=SCREENS.shift.render;SCREENS.shift.render=function(el,...a){const r=_r.call(this,el,...a);try{const cb=[...el.querySelectorAll('button')].find(b=>/Close Shift/i.test(b.textContent));if(cb&&!el.querySelector('#sh_rst')){
+   cb.insertAdjacentHTML('beforebegin','<button class="btn btn-o" id="sh_rst" title="Clear the note counting and start again" style="margin-right:8px">↺ Reset</button>');
+   $('#sh_rst',el).onclick=()=>{const card=cb.closest('.card')||el;$$('input',card).forEach(i=>{if(i.type==='number')i.value='0';else if(i.type==='text'||!i.getAttribute('type'))i.value='';else return;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))});
+     $$('select',card).forEach(x=>{x.selectedIndex=0;x.dispatchEvent(new Event('change',{bubbles:true}))});const f=$('input[type=number]',card);if(f){f.focus();f.select&&f.select()}toast('Cleared - count again')}}}catch(e){console.warn(e)}return r}}
+
+/* ---------- 8) Sale (POS): the list and the cart fill the screen ---------- */
+{const fit=()=>{const p=document.querySelector('.phx .pos2');if(!p)return;const uz=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--uz'))||1;const top=p.getBoundingClientRect().top/uz;const sb=document.getElementById('sbar');const sbh=sb?sb.getBoundingClientRect().height/uz:28;
+   const h=Math.max(380,window.innerHeight/uz-top-sbh-14);p.style.setProperty('--posH',h+'px');const c=p.querySelector('.cart');if(c&&c.children[2]&&!c.children[2].classList.contains('pcl'))c.children[2].classList.add('pcl')};
+ const _r=SCREENS.ph_pos&&SCREENS.ph_pos.render;if(_r){SCREENS.ph_pos.render=function(el,...a){const r=_r.call(this,el,...a);setTimeout(fit,30);setTimeout(fit,300);return r};window.addEventListener('resize',()=>setTimeout(fit,50));
+   new MutationObserver(()=>{const c=document.querySelector('.phx .pos2 .cart');if(c&&c.children[2]&&!c.children[2].classList.contains('pcl'))c.children[2].classList.add('pcl')}).observe(document.body,{childList:true,subtree:true})}}
+
+/* ---------- 5) Staff: own departments and designations, sheet keeps its order ---------- */
+const DEF_SDEP=STAFF_DEPTS.map(d=>({...d}));
+const DEF_DESIG=['Chairman','Managing Director','Director','General Manager (GM)','Manager','Assistant Manager','Admin Officer','Accountant','Consultant','Medical Officer','Lab In-charge','Medical Technologist (Lab)','Lab Technician','Radiographer / X-Ray Tech','Sonographer','ECG Technician','Senior Receptionist','Receptionist','Cashier','Report Delivery','Computer Operator','Marketing Officer (FO)','Office Assistant','Cleaner','Security Guard','Driver'];
+const SDEP={COL:[['#eefcf2','#166534','Green'],['#eff6ff','#1e40af','Blue'],['#f0fdfa','#0f766e','Teal'],['#f5f3ff','#6d28d9','Purple'],['#fff1f2','#be123c','Rose'],['#fefce8','#854d0e','Yellow'],['#fff7ed','#9a3412','Orange'],['#f8fafc','#475569','Gray']],
+  _k:'',load(){const L=S().staffDepts;const k=JSON.stringify(L||'');if(k===this._k)return;this._k=k;STAFF_DEPTS.length=0;(Array.isArray(L)&&L.length?L:DEF_SDEP).forEach(d=>STAFF_DEPTS.push({...d}))},
+  desigs(){const L=S().staffDesigs;return Array.isArray(L)&&L.length?L:DEF_DESIG},
+  open(){this.load();const deps=STAFF_DEPTS.map(d=>({...d,old:d.name}));const des=this.desigs().map(n=>({n,old:n}));
+    const m=Modal.open('Departments and Designations',`<div class="muted" style="font-size:12.5px;margin-bottom:10px">The salary sheet and the staff list follow this order: department first (top to bottom), then each staff's rank, then designation. Renaming moves the staff too; a deleted department's staff go to "Others".</div><div class="sdm"><div><h4>Departments</h4><div id="sd_d"></div><button class="btn btn-o btn-s" id="sd_da">+ Add department</button></div><div><h4>Designations</h4><div id="sd_g"></div><button class="btn btn-o btn-s" id="sd_ga">+ Add designation</button></div></div>`,
+      {w:'wide',focus:false,foot:'<button class="btn btn-o" data-close>Cancel</button><button class="btn btn-a" id="sd_ok">Save</button>'});
+    const col=d=>{const i=this.COL.findIndex(c=>c[0]===d.bg);return i<0?7:i};
+    const drawD=()=>{$('#sd_d',m).innerHTML=deps.map((d,i)=>`<div class="sdr"><button data-du="${i}" title="Up">▲</button><button data-dd="${i}" title="Down">▼</button><input data-dn="${i}" value="${esc(d.name)}"><select data-dc="${i}">${this.COL.map((c,j)=>`<option value="${j}"${j===col(d)?' selected':''}>${c[2]}</option>`).join('')}</select><button class="x" data-dx="${i}" title="Delete">✕</button></div>`).join('');
+      $$('[data-dn]',m).forEach(x=>x.oninput=()=>deps[x.dataset.dn].name=x.value);$$('[data-dc]',m).forEach(x=>x.onchange=()=>{const c=this.COL[+x.value];deps[x.dataset.dc].bg=c[0];deps[x.dataset.dc].fg=c[1]});
+      $$('[data-du]',m).forEach(b=>b.onclick=()=>{const i=+b.dataset.du;if(i>0){[deps[i-1],deps[i]]=[deps[i],deps[i-1]];drawD()}});$$('[data-dd]',m).forEach(b=>b.onclick=()=>{const i=+b.dataset.dd;if(i<deps.length-1){[deps[i+1],deps[i]]=[deps[i],deps[i+1]];drawD()}});
+      $$('[data-dx]',m).forEach(b=>b.onclick=()=>{deps.splice(+b.dataset.dx,1);drawD()})};
+    const drawG=()=>{$('#sd_g',m).innerHTML=des.map((d,i)=>`<div class="sdr"><button data-gu="${i}">▲</button><button data-gd="${i}">▼</button><input data-gn="${i}" value="${esc(d.n)}"><button class="x" data-gx="${i}">✕</button></div>`).join('');
+      $$('[data-gn]',m).forEach(x=>x.oninput=()=>des[x.dataset.gn].n=x.value);
+      $$('[data-gu]',m).forEach(b=>b.onclick=()=>{const i=+b.dataset.gu;if(i>0){[des[i-1],des[i]]=[des[i],des[i-1]];drawG()}});$$('[data-gd]',m).forEach(b=>b.onclick=()=>{const i=+b.dataset.gd;if(i<des.length-1){[des[i+1],des[i]]=[des[i],des[i+1]];drawG()}});
+      $$('[data-gx]',m).forEach(b=>b.onclick=()=>{des.splice(+b.dataset.gx,1);drawG()})};
+    drawD();drawG();
+    $('#sd_da',m).onclick=()=>{deps.push({id:'d'+Date.now().toString(36),name:'',bg:this.COL[7][0],fg:this.COL[7][1]});drawD();const L=$$('[data-dn]',m);L[L.length-1].focus()};
+    $('#sd_ga',m).onclick=()=>{des.push({n:''});drawG();const L=$$('[data-gn]',m);L[L.length-1].focus()};
+    $('#sd_ok',m).onclick=()=>{const D=deps.map(d=>({...d,name:String(d.name||'').trim()})).filter(d=>d.name);if(!D.length)return toast('Keep at least one department','err');
+      const lc=new Set();for(const d of D){if(lc.has(d.name.toLowerCase()))return toast('Department "'+d.name+'" is twice','err');lc.add(d.name.toLowerCase())}
+      if(!D.some(d=>d.name==='Others'))D.push({id:'others',name:'Others',bg:'#f1f5f9',fg:'#334155'});
+      const out=D.map((d,i)=>({id:d.id||('d'+i),name:d.name,rank:i+1,bg:d.bg||'#f8fafc',fg:d.fg||'#475569'}));
+      const G=[...new Set(des.map(d=>String(d.n||'').trim()).filter(Boolean))];
+      const ren={};deps.forEach(d=>{if(d.old&&d.name.trim()&&d.old!==d.name.trim())ren[d.old]=d.name.trim()});const gone=new Set(DEF_SDEP.concat(STAFF_DEPTS).map(d=>d.name).filter(n=>!out.some(o=>o.name===n)&&!ren[n]));
+      const gren={};des.forEach(d=>{if(d.old&&String(d.n).trim()&&d.old!==String(d.n).trim())gren[d.old]=String(d.n).trim()});let n=0;
+      DB.all('staff').forEach(s=>{let ch={};if(ren[s.dept])ch.dept=ren[s.dept];else if(gone.has(s.dept))ch.dept='Others';if(gren[s.desig])ch.desig=gren[s.desig];if(Object.keys(ch).length){DB.put('staff',{...s,...ch});n++}});
+      setSet({staffDepts:out,staffDesigs:G});this.load();log('Staff departments',`${out.length} departments, ${G.length} designations${n?', '+n+' staff moved':''}`);Modal.close(m);toast('Saved');App.soft()}}};
+SDEP.load();setInterval(()=>{try{SDEP.load()}catch(e){}},4000);
+function staffSortKey(s){SDEP.load();const dr=staffDeptRank(s.dept);let k=dr*100000;if(dr>=99){const un=[...new Set(DB.all('staff').map(x=>x.dept||'').filter(d=>staffDeptRank(d)>=99))].sort();k+=un.indexOf(s.dept||'')*1000}return k+Math.min(999,num(s.rank)||500)}
+{const _w=desigW;desigW=function(d){const L=S().staffDesigs;if(Array.isArray(L)&&L.length){const i=L.findIndex(x=>String(x).toLowerCase()===String(d||'').trim().toLowerCase());return i<0?500+_w(d):i}return _w(d)}}
+autoCategorizeStaffDepts=function(){try{DB.all('staff').forEach(s=>{if(!s.dept){DB.put('staff',{...s,dept:'Others'})}})}catch(e){}};
+{const _o=StaffForm.open;StaffForm.open=function(id){SDEP.load();_o.call(this,id);try{const m=Modal.top();const dl=$('#sf_dl',m);if(dl)dl.innerHTML=SDEP.desigs().map(x=>`<option value="${esc(x)}">`).join('');
+   const rk=$('#sf_rk',m);if(rk){const l=rk.closest('label.f');if(l&&l.firstElementChild)l.firstElementChild.textContent='Order inside the department (1 = top)';if(!id)rk.value=1}
+   const sd=$('#sf_dept',m);if(sd){const h=sd.onchange;sd.onchange=()=>{}}
+   if(sd&&!$('#sf_mng',m)){sd.closest('label.f').insertAdjacentHTML('beforeend','<a class="ib" id="sf_mng" style="font-size:12px">Departments and designations…</a>');$('#sf_mng',m).onclick=()=>SDEP.open()}}catch(e){console.warn(e)}}}
+{const _r=SCREENS.staff.render;SCREENS.staff.render=function(el,...a){SDEP.load();const r=_r.call(this,el,...a);try{const nb=$('#sf_new',el)||$('[data-act="new"]',el);if(nb&&!$('#sf_dpm',el)){nb.insertAdjacentHTML('beforebegin','<button class="btn btn-o btn-s" id="sf_dpm">🏷 Departments and Designations</button> ');$('#sf_dpm',el).onclick=()=>SDEP.open()}}catch(e){console.warn(e)}return r}}
+
+/* ---------- 10) USG and X-ray reports: their own signatures ---------- */
+const SIGSET={K:[['usg','Ultrasonogram (USG)',/ultra|usg|sono|doppler/i],['xr','X-Ray',/x.?ray|radiograph|\bxr\b/i],['ecg','ECG / Echo',/ecg|echo|cardio/i]],
+  of(dep){if(!dep)return null;const id=String(dep.id||''),nm=String(dep.name||'');for(const [k,,re] of this.K){if(id==='dep_'+k||id==='dep_'+(k==='ecg'?'card':k)||re.test(nm))return k}return null},
+  get(k){return (S().sigSets||{})[k]||{}},
+  blocks(k){const g=this.get(k);if(!g.on)return null;const b=[1,2,3,4].map(i=>({t:String(g['t'+i]||'').trim(),img:i<4?Media.get('sigslot_'+k+'_'+i):''})).filter(x=>x.t||x.img);return b.length?b:null}};
+{const _sg=Print.sigHtml;Print.sigHtml=function(dep,verifierId){try{if(!(dep&&String(dep.sign||'').trim())){const k=SIGSET.of(dep);const B=k&&SIGSET.blocks(k);if(B){const s=S();let blocks=B.slice();const u=verifierId&&DB.get('users',verifierId);
+   if(s.sigVerifier!==false&&u){const img=Media.get('sig_'+u.id);if(img||u.sigText){const vb={t:(u.sigText||u.name).trim(),img};blocks[blocks.length-1]=vb}}
+   return `<div class="sig">${blocks.map(x=>sigBlockHtml(x.t,x.img)).join('')}</div>`}}}catch(e){console.warn(e)}return _sg.apply(this,arguments)}}
+{const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{const anchor=$('#st_s3',el);if(!anchor||$('#sgs_card',el))return;const card=anchor.closest('.card');const ss=S().sigSets||{};
+   const sec=([k,t])=>{const g=ss[k]||{};return `<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-top:10px"><label class="chk" style="font-weight:800"><input type="checkbox" data-sgon="${k}"${g.on?' checked':''}> ${t} reports use their own signatures</label>
+     <div class="g4" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:8px">${[1,2,3,4].map(i=>{const img=i<4?Media.get('sigslot_'+k+'_'+i):'';return `<div><div class="muted" style="font-size:11.5px">Signature ${i}${i===4?' (optional)':i===1?' (left)':i===2?' (middle)':' (right)'}</div><textarea data-sgt="${k}_${i}" rows="3" style="width:100%" placeholder="${i===3?'Dr. Name\\nMBBS, DMU (Ultra)\\nConsultant Sonologist':'Name\\nDegree'}">${esc(g['t'+i]||'')}</textarea>${i<4?`<div class="row" style="gap:6px;align-items:center;margin-top:4px">${img?`<img src="${esc(img)}" style="height:34px;max-width:110px;object-fit:contain;border:1px solid #e2e8f0;border-radius:4px;background:#fff">`:'<span class="muted" style="font-size:11px">No picture</span>'}<label class="btn btn-o btn-s" style="cursor:pointer">Upload<input type="file" accept="image/*" data-sgi="${k}_${i}" style="display:none"></label>${img?`<a class="ib" data-sgr="${k}_${i}" style="color:#dc2626">✕</a>`:''}</div>`:''}</div>`}).join('')}</div></div>`};
+   card.insertAdjacentHTML('afterend',`<div class="card" id="sgs_card"><div class="ch">✍ Separate signatures for USG, X-Ray and ECG / Echo reports</div><div class="muted" style="font-size:12.5px">Tick a report type and write its doctors here - those reports then print and make PDF with these signatures instead of the lab signatures above. A signature set in Test Setup → Department still wins. The verifying doctor's own signature is placed in the right box like the lab reports.</div>${SIGSET.K.map(sec).join('')}</div>`);
+   const save=o=>{const cur=S().sigSets||{};const n={...cur};for(const k in o)n[k]={...(cur[k]||{}),...o[k]};setSet({sigSets:n})};
+   $$('[data-sgon]',el).forEach(c=>c.onchange=()=>{save({[c.dataset.sgon]:{on:c.checked}});toast('Saved')});
+   $$('[data-sgt]',el).forEach(t=>t.onchange=()=>{const [k,i]=t.dataset.sgt.split('_');save({[k]:{['t'+i]:t.value.trim()}});toast('Saved')});
+   $$('[data-sgi]',el).forEach(f=>f.onchange=async e=>{const fl=e.target.files[0];if(!fl)return;try{Media.set('sigslot_'+f.dataset.sgi,await resizeImage(fl,320));toast('Signature saved');App.render()}catch(x){toast(x.message,'err')}});
+   $$('[data-sgr]',el).forEach(a=>a.onclick=()=>{Media.set('sigslot_'+a.dataset.sgr,'');App.render()})}catch(e){console.warn(e)}}}
+
+/* ---------- 11) Report a problem with a screenshot (goes to Support Tickets; the developer sees and answers it) ---------- */
+const SHOT={async take(){const uz=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--uz'))||1;const W=window.innerWidth,H=window.innerHeight;
+    const css=[...document.querySelectorAll('style')].map(s=>s.textContent).join('\n');const cl=document.body.cloneNode(true);
+    const src=document.body.querySelectorAll('input,select,textarea'),dst=cl.querySelectorAll('input,select,textarea');src.forEach((e,i)=>{const d=dst[i];if(!d)return;if(e.tagName==='SELECT'){[...d.options].forEach((o,j)=>{if(j===e.selectedIndex)o.setAttribute('selected','');else o.removeAttribute('selected')})}else if(e.type==='checkbox'||e.type==='radio'){if(e.checked)d.setAttribute('checked','');else d.removeAttribute('checked')}else if(e.tagName==='TEXTAREA')d.textContent=e.value;else d.setAttribute('value',e.value)});
+    cl.querySelectorAll('script,.aip,#prb_m,iframe').forEach(x=>x.remove());const sc=[...document.body.querySelectorAll('*')].filter(e=>e.scrollTop>0||e.scrollLeft>0);
+    const html=`<div xmlns="http://www.w3.org/1999/xhtml" style="width:${W}px;height:${H}px;overflow:hidden"><style>${css}</style><div class="${document.body.className}" data-thm="${document.body.getAttribute('data-thm')||''}" style="width:${W}px;height:${H}px;overflow:hidden;background:#eef2f7">${new XMLSerializer().serializeToString(cl).replace(/^<body[^>]*>|<\/body>$/g,'')}</div></div>`;
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%">${html}</foreignObject></svg>`;
+    const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
+    const c=document.createElement('canvas');const k=Math.min(1,1400/W);c.width=Math.round(W*k);c.height=Math.round(H*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.72)},
+  view(src){const m=Modal.open('Screenshot',`<img src="${src}" style="width:100%;border:1px solid #cbd5e1;border-radius:8px">`,{w:'wide',foot:`<a class="btn btn-o" download="problem_screenshot.jpg" href="${src}">⬇ Download</a><button class="btn btn-a" data-close>Close</button>`})}};
+const PROB={async open(){let shot='';const page=(MODS.find(x=>x.k===App.cur)||{}).t||App.cur;try{shot=await SHOT.take()}catch(e){console.warn('shot',e)}
+   const m=Modal.open('🐞 Report a problem / request',`<div class="muted" style="font-size:12.5px;margin-bottom:8px">Write what happened. A picture of this screen is added; you can also paste (Ctrl+V) or choose another picture. It is saved in Support Tickets - the software company sees it and replies there.</div>
+     ${fld('Page',`<input id="pr_pg" value="${esc(page)}">`)}${fld('Type',`<select id="pr_ty">${opts(['Problem / bug','Correction','New requirement','Question'])}</select>`)}${fld('What happened? *',`<textarea id="pr_b" rows="4" placeholder="Example: Bill 2612389 - the money receipt shows wrong due"></textarea>`)}
+     <div id="pr_im">${shot?`<img class="prshot" src="${shot}">`:'<div class="muted" style="font-size:12px">No picture yet</div>'}</div><div class="row" style="gap:8px;margin-top:4px"><label class="btn btn-o btn-s" style="cursor:pointer">🖼 Choose picture<input type="file" accept="image/*" id="pr_f" style="display:none"></label><button class="btn btn-o btn-s" id="pr_rm">✕ Remove picture</button><span class="muted" style="font-size:11.5px">or press Ctrl+V to paste a screenshot</span></div>`,
+     {w:'md',focus:false,foot:'<button class="btn btn-o" data-close>Cancel</button><button class="btn btn-a" id="pr_ok">Send report</button>'});m.id='prb_m';
+   const setImg=s=>{shot=s;$('#pr_im',m).innerHTML=s?`<img class="prshot" src="${s}">`:'<div class="muted" style="font-size:12px">No picture</div>';const i=$('.prshot',m);if(i)i.onclick=()=>SHOT.view(s)};setImg(shot);
+   const rd=f=>resizeImage(f,1400).then(setImg).catch(e=>toast(e.message,'err'));$('#pr_f',m).onchange=e=>{if(e.target.files[0])rd(e.target.files[0])};$('#pr_rm',m).onclick=()=>setImg('');
+   m.addEventListener('paste',e=>{const it=[...(e.clipboardData||{}).items||[]].find(x=>x.type.startsWith('image/'));if(it){e.preventDefault();rd(it.getAsFile())}});setTimeout(()=>{const b=$('#pr_b',m);b&&b.focus()},60);
+   $('#pr_ok',m).onclick=()=>{const body=$('#pr_b',m).value.trim();if(!body)return toast('Write what happened','err');const id=uid();const ty=$('#pr_ty',m).value;
+     const er=ErrLog.all().slice(0,3).map(e=>e.msg).join(' | ');
+     DB.put('tickets',{id,no:'TK-'+String(DB.all('tickets').length+1).padStart(4,'0'),subject:`${ty} - ${$('#pr_pg',m).value.trim()}`,body,type:ty,page:$('#pr_pg',m).value.trim(),status:'Open',by:Auth.user.name,ts:Date.now(),ver:APP.ver,pc:(typeof Local!=='undefined'&&Local.pc)?Local.pc:'',err:er,shot:!!shot,screen:window.innerWidth+'x'+window.innerHeight});
+     if(shot)Media.set('tk_'+id,shot);log('Problem report',ty);Modal.close(m);toast('Sent - see Support Tickets');}},
+  btn(){if(document.getElementById('prb'))return;const bell=document.getElementById('bell');if(!bell||!bell.parentElement)return;
+   const a=document.createElement('button');a.id='aib';a.className='tbx';a.type='button';a.title='AI Assistant - translate English ↔ Bangla, explain, write messages, help';a.textContent='✨ AI';a.onclick=()=>AIA.toggle();
+   const b=document.createElement('button');b.id='prb';b.className='tbx';b.type='button';b.title='Report a problem or a request to the software company (with a screenshot)';b.textContent='🐞';b.onclick=()=>PROB.open();
+   bell.insertAdjacentElement('afterend',b);bell.insertAdjacentElement('afterend',a)}};
+setInterval(()=>{try{if(Auth.user)PROB.btn()}catch(e){}},1500);
+/* Support Tickets: picture, reply and status */
+{const _r=SCREENS.tasks.render;SCREENS.tasks.render=function(el,...a){const r=_r.call(this,el,...a);try{if(this.tab!=='tick')return r;const box=$('#tk_t',el);if(!box)return r;
+   const nb=$('#tk_new',el);if(nb&&!$('#tk_new2',el)){nb.insertAdjacentHTML('afterend',' <button class="btn btn-o" id="tk_new2">🐞 With screenshot</button>');$('#tk_new2',el).onclick=()=>PROB.open()}
+   const L=DB.all('tickets').sort((a,b)=>b.ts-a.ts);const dev=Auth.user.role==='admin';
+   dataTable(box,{rows:L,key:'tickets2',empty:'No tickets',cols:[{t:'No',v:x=>x.no,h:x=>`<b>${esc(x.no)}</b><br><small class="muted">${fmtDT(x.ts)}</small>`},{t:'Picture',h:x=>{const s=x.shot&&Media.get('tk_'+x.id);return s?`<img class="tkimg" data-tki="${x.id}" src="${s}">`:'<span class="muted">-</span>'}},
+     {t:'Problem / request',v:x=>x.subject,h:x=>`<b>${esc(x.subject)}</b><br><span style="white-space:pre-wrap;font-size:12.5px">${esc(x.body||'')}</span>${x.reply?`<div style="margin-top:4px;padding:5px 8px;background:#f0fdf4;border-left:3px solid #16a34a;border-radius:4px;font-size:12.5px;white-space:pre-wrap"><b>Reply:</b> ${esc(x.reply)}<br><small class="muted">${esc(x.repBy||'')} ${x.repAt?fmtDT(x.repAt):''}</small></div>`:''}`},
+     {t:'Status',v:x=>x.status,h:x=>`<span class="bdg ${x.status==='Closed'||x.status==='Solved'?'b-verified':x.status==='Working'?'b-done':'b-due'}">${esc(x.status)}</span>`},{t:'By',v:x=>x.by,h:x=>`${esc(x.by||'')}<br><small class="muted">v${esc(x.ver||'')} ${x.pc?'· PC '+esc(x.pc):''}</small>`},
+     {t:'',cls:'r',h:x=>`<button class="ib" data-act="w" data-id="${x.id}">💬 WhatsApp</button>${dev?`<button class="ib" data-act="rp" data-id="${x.id}">✎ Reply / status</button>`:''}<button class="ib" data-act="c" data-id="${x.id}">${x.status==='Closed'||x.status==='Solved'?'Reopen':'Close'}</button>`}],
+     on:{w:id=>{const x=DB.get('tickets',id);const sp=S().supportPhone||'';const msg=`AMAZ Diagnostic support ticket ${x.no}\nCenter: ${S().name}\nVersion: ${x.ver||APP.ver}\nPage: ${x.page||''}\n${x.subject}\n${x.body}${x.err?'\nRecent errors: '+x.err:''}${x.shot?'\n(Screenshot attached)':''}`;
+         if(!sp)return toast('Ask the admin to save the support WhatsApp number first','warn');const s=x.shot&&Media.get('tk_'+id);if(s){const a=document.createElement('a');a.href=s;a.download=x.no+'_screenshot.jpg';document.body.appendChild(a);a.click();a.remove();toast('Screenshot downloaded - attach it in WhatsApp')}waOpen(sp,msg)},
+       rp:id=>{const x=DB.get('tickets',id);const m=Modal.open('Reply - '+x.no,`${fld('Status',`<select id="tr_s">${opts(['Open','Working','Solved','Closed'],x.status)}</select>`)}${fld('Reply / solution',`<textarea id="tr_r" rows="5">${esc(x.reply||'')}</textarea>`)}`,{w:'sm',foot:'<button class="btn btn-o" data-close>Cancel</button><button class="btn btn-a" id="tr_ok">Save</button>'});
+         $('#tr_ok',m).onclick=()=>{DB.put('tickets',{...x,status:$('#tr_s',m).value,reply:$('#tr_r',m).value.trim(),repBy:Auth.user.name,repAt:Date.now()});Modal.close(m);App.soft()}},
+       c:id=>{const x=DB.get('tickets',id);DB.put('tickets',{...x,status:x.status==='Closed'||x.status==='Solved'?'Open':'Closed'});App.soft()}}});
+   box.addEventListener('click',e=>{const i=e.target.closest('[data-tki]');if(i)SHOT.view(i.src)})}catch(e){console.warn(e)}return r}}
+
+/* ---------- 9) AI Assistant ---------- */
+const AIP={gemini:['Google Gemini (has a free key)','gemini-2.5-flash','https://aistudio.google.com/app/apikey'],openai:['OpenAI ChatGPT','gpt-4o-mini','https://platform.openai.com/api-keys'],claude:['Anthropic Claude','claude-haiku-5-5','https://console.anthropic.com/settings/keys']};
+const AIA={msgs:[],open:false,
+  sys(){const s=S();const t=today();const B=DB.all('bills').filter(b=>b.date===t&&!b.cancelled);const P=DB.all('payments').filter(p=>p.date===t);
+    const coll=r2(sum(P.filter(p=>p.amount>0),p=>p.amount)),ref=r2(-sum(P.filter(p=>p.amount<0),p=>p.amount));const pend=DB.all('results').filter(r=>r.date===t&&(r.status==='pending'||r.status==='collected')).length;
+    const menu=[...new Set(MODS.filter(m=>can(m.k)&&!m.hid).map(m=>m.g))].map(g=>g+': '+MODS.filter(m=>m.g===g&&can(m.k)&&!m.hid).map(m=>m.t).join(', ')).join('\n');
+    return `You are the AI assistant inside "AMAZ Diagnostic", the diagnostic center software of ${s.name||'this center'} in Bangladesh (version ${APP.ver}). The user is ${Auth.user.name} (${ROLES[Auth.user.role]||Auth.user.role}).
+Help the staff with: translating English ↔ Bangla (give the translation first, natural and correct), explaining medical / lab terms and test names in simple Bangla, writing short SMS / WhatsApp / notice / letter text, simple calculations, and how to use this software.
+Answer in the language the user writes in (Bangla, Banglish or English). Keep answers short and clear.
+For a patient's report or health: you may explain terms in general, but never give a diagnosis or treatment - say the doctor will decide.
+Do not invent figures about this center; use only the numbers below.
+Today ${fmtD(t)}: ${B.length} bills, net Tk ${money(sum(B,b=>b.net))}, collection Tk ${money(coll)}${ref?', refund Tk '+money(ref):''}, ${pend} tests of today not ready yet.
+Software menus (main menu: sub menus):
+${menu}
+Useful: F2 New Bill, F3 Bill List, F4 Lab Worklist, F6 Report Delivery, F10 All Menu, Ctrl+K search. The ✨ AI and 🐞 problem-report buttons are at the top.`},
+  async ask(q){const s=S();const pv=s.aiProv||'gemini';const key=String(s.aiApiKey||'').trim();const model=String(s.aiModel||'').trim()||AIP[pv][1];if(!key)throw new Error('NOKEY');
+    const hist=this.msgs.filter(m=>!m.err).slice(-12);const sys=this.sys();
+    if(pv==='gemini'){const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:hist.map(m=>({role:m.r==='u'?'user':'model',parts:[{text:m.t}]}))})});
+      const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));return ((j.candidates||[])[0]||{}).content?j.candidates[0].content.parts.map(p=>p.text||'').join(''):'(no answer)'}
+    if(pv==='openai'){const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,messages:[{role:'system',content:sys},...hist.map(m=>({role:m.r==='u'?'user':'assistant',content:m.t}))]})});
+      const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));return j.choices[0].message.content}
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model,max_tokens:1500,system:sys,messages:hist.map(m=>({role:m.r==='u'?'user':'assistant',content:m.t}))})});
+    const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));return (j.content||[]).map(c=>c.text||'').join('')},
+  toggle(){const p=document.getElementById('aip');if(p){p.remove();this.open=false;return}this.open=true;this.draw()},
+  draw(){let p=document.getElementById('aip');if(!p){p=document.createElement('div');p.id='aip';p.className='aip';document.body.appendChild(p)}const s=S();const has=!!String(s.aiApiKey||'').trim();
+    p.innerHTML=`<div class="aih"><b>✨ AI Assistant</b>${Auth.user.role==='admin'?'<button id="ai_set" title="AI settings">⚙</button>':''}<button id="ai_clr" title="New chat">↺</button><button id="ai_x">✕</button></div>
+     <div class="aiq">${[['English → বাংলা','Translate to Bangla:\n'],['বাংলা → English','Translate to English:\n'],['Explain a test','Explain this test in simple Bangla: '],['Write SMS','Write a short polite SMS to a patient: '],['How to…','In this software, how do I '],['Today\'s summary','Give me today\'s summary of this center.']].map(([t,q])=>`<a data-q="${esc(q)}">${t}</a>`).join('')}</div>
+     <div class="aim" id="ai_m">${this.msgs.length?'':`<div class="a">${has?'Hello! Ask anything - for example: "Translate: Please collect your report tomorrow at 5 PM" or "CRP test ki?"':(Auth.user.role==='admin'?'The AI needs a key first. Click ⚙ above, choose Google Gemini (it has a free key) and paste the key.':'The admin has not set up the AI yet (Settings → General → AI Assistant).')}</div>`}${this.msgs.map(m=>`<div class="${m.r==='u'?'u':'a'}${m.err?' err':''}">${esc(m.t)}${m.r==='a'&&!m.err?'<br><span class="cp" data-cp="1">⧉ Copy</span>':''}</div>`).join('')}</div>
+     <div class="aif"><textarea id="ai_q" placeholder="Type in Bangla or English … (Enter = send, Shift+Enter = new line)"></textarea><button id="ai_go">Send</button></div>`;
+    const M=$('#ai_m',p);M.scrollTop=M.scrollHeight;$('#ai_x',p).onclick=()=>this.toggle();$('#ai_clr',p).onclick=()=>{this.msgs=[];this.draw()};if($('#ai_set',p))$('#ai_set',p).onclick=()=>this.settings();
+    $$('[data-cp]',p).forEach(c=>c.onclick=()=>{const t=c.parentElement.textContent.replace(/⧉ Copy$/,'').trim();navigator.clipboard&&navigator.clipboard.writeText(t);toast('Copied')});
+    const q=$('#ai_q',p);$$('[data-q]',p).forEach(a=>a.onclick=()=>{q.value=a.dataset.q;q.focus();if(/summary/.test(a.dataset.q))this.send()});
+    q.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();this.send()}};$('#ai_go',p).onclick=()=>this.send();setTimeout(()=>q.focus(),30)},
+  async send(){const p=document.getElementById('aip');if(!p)return;const q=$('#ai_q',p).value.trim();if(!q||this.busy)return;this.msgs.push({r:'u',t:q});this.busy=true;this.draw();const M=$('#ai_m',p);M.insertAdjacentHTML('beforeend','<div class="a" id="ai_w">…</div>');M.scrollTop=M.scrollHeight;
+    try{const a=await this.ask(q);this.msgs.push({r:'a',t:String(a||'').trim()})}catch(e){this.msgs.push({r:'a',err:1,t:e.message==='NOKEY'?(Auth.user.role==='admin'?'No AI key yet - click ⚙ above.':'The admin has not set up the AI yet.'):(navigator.onLine===false?'No internet - the AI needs internet.':'AI error: '+e.message)})}this.busy=false;this.draw()},
+  settings(){const s=S();const m=Modal.open('AI Assistant settings',`<div class="muted" style="font-size:12.5px;margin-bottom:8px">The AI runs on the company you choose and needs internet. <b>Google Gemini</b> gives a free key: open the link, sign in with Gmail, click "Create API key", copy and paste it here. Only today's totals and the menu names are sent - no patient list.</div>
+     ${fld('AI company',`<select id="ai_p">${opts(Object.keys(AIP).map(k=>[k,AIP[k][0]]),s.aiProv||'gemini')}</select>`)}<div id="ai_lk" style="font-size:12.5px;margin:-4px 0 8px"></div>${fld('API key',`<input id="ai_k" type="password" value="${esc(s.aiApiKey||'')}" autocomplete="off">`)}${fld('Model (blank = standard)',`<input id="ai_md" value="${esc(s.aiModel||'')}">`)}`,
+     {w:'sm',foot:'<button class="btn btn-o" id="ai_t">Test</button><span style="flex:1"></span><button class="btn btn-o" data-close>Cancel</button><button class="btn btn-a" id="ai_sv">Save</button>'});
+   const lk=()=>{const k=$('#ai_p',m).value;$('#ai_lk',m).innerHTML=`Get the key: <a href="${AIP[k][2]}" target="_blank">${AIP[k][2]}</a>`;$('#ai_md',m).placeholder=AIP[k][1]};lk();$('#ai_p',m).onchange=lk;
+   const sv=()=>setSet({aiProv:$('#ai_p',m).value,aiApiKey:$('#ai_k',m).value.trim(),aiModel:$('#ai_md',m).value.trim()});
+   $('#ai_sv',m).onclick=()=>{sv();Modal.close(m);toast('AI settings saved');if(document.getElementById('aip'))this.draw()};
+   $('#ai_t',m).onclick=async e=>{sv();e.target.disabled=true;const keep=this.msgs;this.msgs=[{r:'u',t:'Reply with: OK'}];try{const a=await this.ask('OK');toast('AI works: '+String(a).slice(0,40))}catch(x){toast('AI error: '+(x.message==='NOKEY'?'enter the key':x.message),'err')}this.msgs=keep;e.target.disabled=false}}};
+document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&(e.key==='A'||e.key==='a')&&Auth.user){e.preventDefault();AIA.toggle()}});
+
+/* ---------- Settings → General: Look and feel + AI ---------- */
+{const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{const mn=$('#st_mnu',el);if(!mn||$('#lk_card',el))return;const card=mn.closest('.card');if(!card)return;const s=S(),pc=LOOK.pc();
+   card.insertAdjacentHTML('afterend',`<div class="card" id="lk_card"><div class="ch">🎨 Look: theme and font</div><div class="g2">${fld('Theme (all computers)',`<select id="lk_t">${opts(Object.keys(THEMES).map(k=>[k,THEMES[k][0]]),s.theme||'default')}</select>`)}${fld('Font (all computers)',`<select id="lk_f">${opts(Object.keys(FONTS).map(k=>[k,FONTS[k][0]+(FONTS[k][2]?' - needs internet once':'')]),s.uiFont||'segoe')}</select>`)}
+     ${fld('Theme on this computer only',`<select id="lk_tp">${opts([['','Same as all computers'],...Object.keys(THEMES).map(k=>[k,THEMES[k][0]])],pc.theme||'')}</select>`)}${fld('Font on this computer only',`<select id="lk_fp">${opts([['','Same as all computers'],...Object.keys(FONTS).map(k=>[k,FONTS[k][0]])],pc.font||'')}</select>`)}</div>
+     <div class="muted" style="font-size:12px;margin-top:6px">The theme changes the screen colours only - printed papers stay the same. Segoe UI is already on every Windows computer, so it looks the same on all PCs.</div></div>
+     <div class="card" id="ai_card"><div class="ch">✨ AI Assistant</div><div class="muted" style="font-size:12.5px">The ✨ AI button at the top (Ctrl+Shift+A) translates English ↔ Bangla, explains tests and terms, writes SMS / notices and helps with the software. ${s.aiApiKey?'<b style="color:#15803d">Key is set ('+esc((AIP[s.aiProv||'gemini']||AIP.gemini)[0])+').</b>':'<b style="color:#b45309">No key yet.</b>'}</div><button class="btn btn-o" id="ai_cfg" style="margin-top:8px">⚙ AI settings</button></div>`);
+   $('#lk_t',el).onchange=e=>{setSet({theme:e.target.value});LOOK._last='';LOOK.apply();toast('Theme saved')};$('#lk_f',el).onchange=e=>{setSet({uiFont:e.target.value});LOOK._last='';LOOK.apply();toast('Font saved')};
+   $('#lk_tp',el).onchange=e=>{LOOK.setPc({theme:e.target.value});toast('Saved for this computer')};$('#lk_fp',el).onchange=e=>{LOOK.setPc({font:e.target.value});toast('Saved for this computer')};
+   if(Auth.user.role!=='admin'){$('#ai_cfg',el).remove()}else $('#ai_cfg',el).onclick=()=>AIA.settings()}catch(e){console.warn(e)}}}
+
+{const n=['Every list and report page: the filter bar is smaller (small labels, narrow date boxes, buttons on the same line), so the table starts higher; on Due List and P.Summary the list title and its Excel / Export / Print buttons sit in the filter bar',
+ 'Money receipt (due collection, discount): now shows the tests like the invoice - SL, code, investigation, amount - with age / sex, delivery and Refd. By',
+ 'New Bill: the label column is narrower and Gender always shows the full word (Female) on every computer',
+ 'Tables: number columns are never cut (Due List grand total), columns take the width of their text and wide tables scroll sideways',
+ 'Salary sheet: staff stay in department order after a department or designation is changed (a department is never split in two); new "Departments and Designations" window to add, rename, delete and order them; the software no longer moves staff to another department by itself',
+ 'Lab Worklist: new Patient ID column (search works with it too)',
+ 'Cash Closing: "Reset" button clears the note counting to count again',
+ 'Sale (POS): the medicine list and the cart use the full height of the screen',
+ 'AI Assistant (✨ AI at the top, Ctrl+Shift+A): English ↔ Bangla translation, explains tests and terms, writes SMS / notices, today\'s summary and help with the software; works with Google Gemini (free key), ChatGPT or Claude - set in Settings → General',
+ 'Separate signatures for USG, X-Ray and ECG / Echo reports (Settings → Lab & Report), with signature pictures',
+ 'Report a problem (🐞 at the top): writes the problem with a picture of the screen (or a pasted / chosen picture) into Support Tickets; the admin / software company replies and sets Working / Solved there; WhatsApp sends it with the picture',
+ 'Themes: 8 standard colour themes (Navy and Teal, Ocean Blue, Emerald Green, Royal Purple, Hospital Maroon, Slate Gray, Sunset Orange, Sky Cyan) for all computers or one computer',
+ 'Fonts: choose the screen font (Segoe UI, Inter, Roboto, Open Sans, Noto Sans, Poppins, Calibri, Arial, Tahoma, Verdana) for all computers or one computer; prints keep their own font'];
+ const e=CHANGELOG.find(x=>x.v==='2.26.0');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.0',d:'2026-12-14',n})}
 
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
