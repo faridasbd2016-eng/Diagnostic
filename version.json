@@ -1,5 +1,5 @@
 {
-  "version": "2.22.1",
-  "date": "2026-12-13",
-  "notes": "Print bottom line fits every paper size"
+  "version": "2.22.2",
+  "date": "2026-12-14",
+  "notes": "Print bottom line: center name and page number removed - line never cut"
 }

@@ -4480,7 +4480,7 @@ Print._pk=null;
     // Pinned to absolute bottom of page, with Credit Line ABOVE the bottom address/phone border (Popular Style)
     return `<div class="pad-foot" style="position:fixed;bottom:0;left:0;right:0;width:100%;background:#fff;z-index:9999;page-break-inside:avoid;break-inside:avoid">
       <div style="font-size:9.5px;color:#333;text-align:center;margin-bottom:3px;letter-spacing:0.1px">
-        ${esc(centerName)} · Printed by: ${esc(uName)}${esc(uRole)} · ${esc(dtStr)} · Powered by AMAZ ERP Solution
+        Printed by: ${esc(uName)}${esc(uRole)} · ${esc(dtStr)} · Powered by AMAZ ERP Solution
       </div>
       <div style="border-top:1.5px solid #000;padding:4px 2px 2px 2px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:11px;color:#000;font-family:${bnF};line-height:1.2">
         <div style="font-weight:600;display:inline-flex;align-items:center;gap:4px">
@@ -5691,7 +5691,7 @@ function aboutModal(){const s=License.st,p=s.p,V=License.vendor(),c=CHANGELOG[0]
 /* ---------- print stamp at the bottom of every page: Printed by | Printed on ... Page x of y | Powered by ---------- */
 const stampWho=()=>{const u=Auth.user;return u?u.name+(ROLES[u.role]?' ('+ROLES[u.role]+')':''):''};
 const stampWhen=()=>new Date().toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:true});
-let _stNarrow=false;const stampLeft=()=>{const u=Auth.user;const who=u?(_stNarrow?u.name:stampWho()):'';const cn=String(S().name||'').trim();return (cn?cn+'  ·  ':'')+(who?'Printed by: '+who+'  ·  ':'Printed: ')+fmtDT(Date.now())};
+let _stNarrow=false;const stampLeft=()=>{const u=Auth.user;const who=u?(_stNarrow?u.name:stampWho()):'';const cn=String(S().name||'').trim();return (who?'Printed by: '+who+'  ·  ':'Printed: ')+fmtDT(Date.now())};
 const STAMP_RIGHT='Powered by AMAZ ERP Solution';
 const stampInline=()=>`<div class="prst" style="font-size:7.5px;color:#555;text-align:center;margin-top:6px;padding-top:2px;border-top:0.5px solid #bbb;break-inside:avoid">${esc(stampLeft())}  ·  ${esc(STAMP_RIGHT)}</div>`;
 {const _go=Print.go.bind(Print);Print.go=function(body,o={}){const s=S();if(s.printStamp===false||body.includes('class="lbl"'))return _go(body,o);
@@ -5702,7 +5702,7 @@ const stampInline=()=>`<div class="prst" style="font-size:7.5px;color:#555;text-
     return _go(body+(body.includes('<div class="sig"')?'':'<div class="sig" style="display:none"></div>')+add,o)}
   const ms=String(o.margin||'10mm 12mm').trim().split(/\s+/);const bot=parseFloat(ms.length>2?ms[2]:ms[0])||0;if(bot<9){ms[2]='9mm';if(ms.length<2)ms[1]=ms[0];if(ms.length<4)ms[3]=ms[1];o={...o,margin:ms.slice(0,4).join(' ')}}
   const _sf=(typeof stampFit==='function')?stampFit(o):{fz:'7.5pt',ws:'nowrap'};const fz=_sf.fz;
-  const box=`@bottom-center{content:${q(stampLeft()+'  ·  ')} "Page " counter(page) " of " counter(pages) "  ·  ${STAMP_RIGHT}";font-family:${(PFONTS.find(x=>x[0]===S().printFont)||PFONTS[0])[1].replace(/"/g,"'")};font-size:${fz};color:#555;vertical-align:middle;white-space:${_sf.ws};text-align:center;line-height:1.25}`;_stNarrow=false;
+  const box=`@bottom-center{content:${q(stampLeft()+'  ·  '+STAMP_RIGHT)};font-family:${(PFONTS.find(x=>x[0]===S().printFont)||PFONTS[0])[1].replace(/"/g,"'")};font-size:${fz};color:#555;vertical-align:middle;white-space:${_sf.ws};text-align:center;line-height:1.25}`;_stNarrow=false;
   let css=`@page{${box}}`;
   if(/page:\s*pad(path|rad)/.test(body)){for(const pk of ['path','rad']){if(padOf(pk).on){css+=`@page pad${pk}{@bottom-center{content:none}}`;
       {const tp=document.createElement('template');tp.innerHTML=body;tp.content.querySelectorAll(`.page[style*="pad${pk}"]`).forEach(pg=>{const last=pg.lastElementChild||pg;last.insertAdjacentHTML('beforeend',stampInline())});body=tp.innerHTML}}else css+=`@page pad${pk}{${box}}`}}
@@ -5764,7 +5764,7 @@ function abRun(manual){try{const data={};COLS.forEach(c=>data[c]=DB.d[c]);const 
 
 /* ---------- Settings: print stamp + auto logout ---------- */
 {const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);const s=S();const pf=$('#st_pf',el);const card=pf&&pf.closest('.card');
-  if(card)card.insertAdjacentHTML('beforeend',`<label class="chk" style="margin-top:10px"><input type="checkbox" id="st_stp"${s.printStamp!==false?' checked':''}> At the bottom of every printed page: Printed by, Printed on, Page x of y and Powered by AMAZ ERP Solution</label>`);
+  if(card)card.insertAdjacentHTML('beforeend',`<label class="chk" style="margin-top:10px"><input type="checkbox" id="st_stp"${s.printStamp!==false?' checked':''}> At the bottom of every printed page: Printed by, Printed on and Powered by AMAZ ERP Solution</label>`);
   const sv=$('#st_save').closest('.row');sv.insertAdjacentHTML('beforebegin',`<div class="card"><div class="ch">🔒 Auto Logout</div><div class="row" style="gap:10px;align-items:flex-end">${fld('Sign out after no activity for',`<select id="st_idle">${opts([['0','Never'],['5','5 minutes'],['10','10 minutes'],['15','15 minutes'],['30','30 minutes'],['60','1 hour'],['120','2 hours']],String(idleMin()))}</select>`)}<span class="muted" style="font-size:12.5px">Protects the software when a reception / lab computer is left open.</span></div></div>`);
   const b=$('#st_save'),orig=b.onclick;b.onclick=async()=>{const v={printStamp:$('#st_stp').checked,idleMin:num($('#st_idle').value)};await (orig&&orig());const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',...v})}}}
 
@@ -9229,7 +9229,7 @@ if(typeof window!=='undefined'&&!window.__NO_BOOT__){if(sqPubIs())setTimeout(sqP
     // Pinned to absolute bottom of page, with Credit Line ABOVE the bottom address/phone border
     return `<div class="pad-foot" style="position:fixed;bottom:0;left:0;right:0;width:100%;background:#fff;z-index:9999;page-break-inside:avoid;break-inside:avoid">
       <div style="font-size:9.5px;color:#333;text-align:center;margin-bottom:3px;letter-spacing:0.1px">
-        ${esc(centerName)} · Printed by: ${esc(uName)}${esc(uRole)} · ${esc(dtStr)} · Powered by AMAZ ERP Solution
+        Printed by: ${esc(uName)}${esc(uRole)} · ${esc(dtStr)} · Powered by AMAZ ERP Solution
       </div>
       <div style="border-top:1.5px solid #000;padding:4px 2px 2px 2px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:11px;color:#000;font-family:${bnF};line-height:1.2">
         <div style="font-weight:600;display:inline-flex;align-items:center;gap:4px">
@@ -9288,7 +9288,7 @@ function lhHtml(cmp){const s=brandS();let lz=70;try{lz=Math.max(40,Math.min(110,
 function posHead(){const s=brandS();return `<div class="lh" style="display:block;text-align:center;border-bottom:1px dashed #000;padding-bottom:4px;margin-bottom:5px">${s.logo?`<img src="${esc(s.logo)}" alt="" style="height:38px;width:auto;display:block;margin:0 auto 2px">`:''}<div class="nm" style="font-size:15px;font-weight:bold">${esc(s.name||'')}</div>${s.address?`<div style="font-size:10px">${esc(s.address)}</div>`:''}${s.phone?`<div style="font-size:10px">Phone: ${esc(s.phone)}</div>`:''}</div>`}
 function footHtml(){/* address, hotline, e-mail and web are printed once — in the letterhead at the top */return '';
   return `<div class="pf2"><div class="pf2-in"><span>${ad?'<b>Address:</b> '+esc(ad):''}</span><span>${esc(ct)}</span></div></div>`}
-function stampText(){try{return stampLeft()}catch(e){return ''}}
+function stampText(){try{const u=Auth.user;return (u?'Printed by: '+stampWho()+'  ·  ':'Printed: ')+fmtDT(Date.now())}catch(e){return ''}}
 function stampShort(){const u=Auth.user;return (u?'Printed by: '+u.name+'  ·  ':'Printed: ')+fmtDT(Date.now())}
 function stampRight(){try{return STAMP_RIGHT}catch(e){return 'Powered by AMAZ ERP Solution'}}
 const ENG_CSS=`.pw{width:100%;border-collapse:collapse!important;border:0!important;margin:0}
@@ -9380,7 +9380,7 @@ function build(body,o,k){const s=S();const mp=mapPaper(k,o.page||'A4',body);body
     if(pc.mode==='img')bg=`<img class="padbg" src="${pc.img}" alt="" style="width:${d.w}mm;height:${d.h}mm">`;
     if(stampOn){fixedFoot=`<div class="pst pst-fx" style="bottom:${Math.max(0,pc.b-0.5)}mm;left:${M.L}mm;right:${M.R}mm">${esc(d.w<160?stampShort():stampText())}  ·  ${esc(stampRight())}</div>`;footSp+=4.5}}
   const q=t=>'"'+String(t).replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"';
-  const stL=d.w<160?stampShort():stampText();const box=pc.mode==='plain'&&stampOn?`@bottom-center{content:${q(stL+'  ·  ')} "Page " counter(page) " of " counter(pages) ${q('  ·  '+stampRight())};font-family:${F.fam.replace(/"/g,"'")};font-size:${d.w<160?'5.6pt':'7pt'};color:#444;vertical-align:top;padding-top:2.2mm;white-space:nowrap}`:'';
+  const stL=d.w<160?stampShort():stampText();const box=pc.mode==='plain'&&stampOn?`@bottom-center{content:${q(stL+'  ·  '+stampRight())};font-family:${F.fam.replace(/"/g,"'")};font-size:${d.w<170?'6pt':'7pt'};color:#444;vertical-align:top;padding-top:2.2mm;white-space:normal;text-align:center;line-height:1.3}`:'';
   const inW=pc.mode==='plain'?cw-0.8:cw-M.L-M.R;const DW=176;const zd=(k!=='rx'&&d.w<170&&!d.land&&inW<DW-4)?+(inW/DW).toFixed(4):0;
   const padX=pc.mode==='plain'?'0 .8mm 0 0':`0 ${M.R}mm 0 ${M.L}mm`;
   const css=`${F.sc(PRINT_CSS)}${F.sc(ENG_CSS)}${F.sc(DOC_CSS)}${F.sc(RPT_CSS2)}
@@ -11468,11 +11468,13 @@ CHANGELOG.unshift({v:'2.22.0',d:'2026-12-14',n:['New Bill: every field name (Nam
 function pageMM(o){const P=String((o&&o.page)||'A4').trim();let w=210,h=297;const m=P.match(/([\d.]+)mm\s+([\d.]+|auto)(mm)?/i);
   if(m){w=+m[1];h=m[2]==='auto'?999:+m[2]}else{const D={A3:[297,420],A4:[210,297],A5:[148,210],A6:[105,148],LETTER:[216,279],LEGAL:[216,356],B5:[176,250]};const k=(P.split(/\s+/)[0]||'A4').toUpperCase();if(D[k])[w,h]=D[k]}
   if(/landscape/i.test(P))[w,h]=[h,w];const ms=String((o&&o.margin)||'10mm 12mm').trim().split(/\s+/).map(x=>parseFloat(x)||0);const r=ms.length>1?ms[1]:ms[0],l=ms.length>3?ms[3]:r;return {w,h,avail:Math.max(30,w-l-r)}}
-function stampFit(o){const {avail}=pageMM(o);const tail='  ·  Page 10 of 10  ·  '+STAMP_RIGHT;const mm=pt=>pt*0.3528;
-  const need=(narrow,pt)=>{_stNarrow=narrow;return (stampLeft()+tail).length*mm(pt)*0.5};
+function stampFit(o){const {avail}=pageMM(o);const tail='  ·  '+STAMP_RIGHT;const mm=pt=>pt*0.3528;
+  const need=(narrow,pt)=>{_stNarrow=narrow;return (stampLeft()+tail).length*mm(pt)*0.6};
   for(const narrow of [false,true]){for(const pt of [7.5,7,6.5,6,5.5]){if(need(narrow,pt)<=avail*0.97)return {fz:pt+'pt',ws:'nowrap'}}}
   _stNarrow=true;return {fz:'6pt',ws:'normal'}}
+/* never cut: the line may go to a second line when the paper is narrow */
 CHANGELOG.unshift({v:'2.22.1',d:'2026-12-14',n:['Every print: the bottom line (center name · Printed by · date · Page x of y · Powered by AMAZ ERP Solution) now fits the paper - the size is worked out from the real paper width (Envelope C5, Half Letter, A5, POS, A4, Letter, landscape); on very small paper it becomes shorter or goes on two lines instead of being cut']});
+CHANGELOG.unshift({v:'2.22.2',d:'2026-12-14',n:['Every print: the bottom line is now short - only "Printed by: name (role) · date and time · Powered by AMAZ ERP Solution" (the center name and the page number are removed); it is never cut - on narrow paper like Envelope C5 it goes to a second line instead']});
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>
