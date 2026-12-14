@@ -11951,6 +11951,117 @@ SIDEM.apply();setInterval(()=>SIDEM.apply(),1000);
    (mn.closest('label,.f')||mn).insertAdjacentHTML('afterend',fld('Side menu bar',`<select id="st_sdm">${opts([['open','Full (names shown)'],['mini','Small (icons only) - click » to open'],['hover','Small - opens by itself when the mouse is on it']],S().sideMode||'open')}</select>`));
    $('#st_sdm',el).onchange=e=>{const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',sideMode:e.target.value});try{localStorage.removeItem('amazdiag_sidemode')}catch(x){}SIDEM.apply();drawNav();toast('Saved')}}catch(e){console.warn(e)}}}
 {const n=['Side menu bar: "Hide menu «" makes it small (icons only, the name shows on mouse-over) and "»" opens it full again; Settings → General → Side menu bar can also make it open by itself when the mouse is on it (auto hover)'];const e=CHANGELOG.find(x=>x.v==='2.24.4');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.24.4',d:'2026-12-14',n})}
+/* ===================== v2.25.0 — menus in modules (main menu → sub menu) + "Daily Work" that is always one click away ===================== */
+Object.assign(DEF_SET,{menuGroup:'new'});
+/* new module of every page (the old group stays in m.g0 for the "old style" option) */
+const NGRP={dash:'Home',allmenu:'Home',tasks:'Home',notices:'Home',
+ bill:'Front Desk',bills:'Front Desk',patients:'Front Desk',reqs:'Front Desk',trefund:'Front Desk',appt:'Front Desk',rx:'Front Desk',drugs:'Front Desk',corp:'Front Desk',dups:'Front Desk',
+ duelist:'Cash & Due',mytx:'Cash & Due',cashcol:'Cash & Due',shift:'Cash & Due',dueremind:'Cash & Due',
+ lab:'Lab',delivery:'Lab',qc:'Lab',equip:'Lab',inv:'Lab',
+ acc:'Accounts',cashbank:'Accounts',ledger:'Accounts',recon:'Accounts',share:'Accounts',
+ psum:'Statements',invst:'Statements',testwise:'Statements',balance:'Statements',billrep:'Statements',
+ books:'Financial Reports',reports:'Financial Reports',mis:'Financial Reports',deptp:'Financial Reports',monthly:'Financial Reports',summary:'Financial Reports',
+ ref:'Marketing',podocs:'Marketing',masters:'Marketing',mlist:'Marketing',sms:'Marketing',social:'Marketing',complaints:'Marketing',
+ staff:'HR & Admin',users:'HR & Admin',docs:'HR & Admin',log:'HR & Admin',loginhist:'HR & Admin',
+ settings:'Setup',tests:'Setup',backup:'Setup',impx:'Setup',bin:'Setup',conflicts:'Setup',errlog:'Setup',manual:'Setup'};
+const NG_ORDER=['Home','Front Desk','Cash & Due','Lab','Pharmacy','Accounts','Statements','Financial Reports','Marketing','HR & Admin','Setup'];
+const NM_ORDER=['dash','allmenu','tasks','notices',
+ 'bill','bills','patients','reqs','trefund','appt','rx','drugs','corp','dups',
+ 'duelist','mytx','cashcol','shift','dueremind',
+ 'lab','delivery','qc','equip','inv',
+ 'ph_dash','ph_pos','ph_sales','ph_pur','ph_sup','ph_items','ph_stock','ph_rep',
+ 'acc','cashbank','ledger','recon','share',
+ 'psum','invst','testwise','balance','billrep',
+ 'books','reports','mis','deptp','monthly','summary',
+ 'ref','podocs','masters','mlist','sms','social','complaints',
+ 'staff','users','docs','log','loginhist',
+ 'settings','tests','backup','impx','bin','conflicts','errlog','manual'];
+const OLD_MO=MENU_ORDER.slice(),OLD_GO=GROUP_ORDER.slice();
+const MGRP={isNew(){return S().menuGroup!=='old'},
+  apply(){const nw=this.isNew();MODS.forEach(m=>{if(m.g0===undefined)m.g0=m.g;m.g=nw?(NGRP[m.k]||(m.g0==='Pharmacy'?'Pharmacy':m.g0)):m.g0});
+    MENU_ORDER.length=0;MENU_ORDER.push(...(nw?NM_ORDER:OLD_MO));GROUP_ORDER.length=0;GROUP_ORDER.push(...(nw?NG_ORDER:OLD_GO));
+    const ph=MODS[0]&&MODS[0].g0==='Pharmacy';menuSort();
+    if(ph){const P=MODS.filter(m=>m.g0==='Pharmacy');P.forEach(m=>MODS.splice(MODS.indexOf(m),1));MODS.unshift(...P)}}};
+MGRP.apply();setTimeout(()=>MGRP.apply(),0);
+/* the pages a user opens every day: always one click away (each user can change them) */
+const QDEF=['dash','bill','bills','duelist','psum','patients','lab','delivery','mytx','cashcol','shift','ph_pos'];
+const DWQ={key(){return 'amazdiag_quick_'+((Auth.user&&(Auth.user.id||Auth.user.u||Auth.user.name))||'x')},
+  get(){try{const v=JSON.parse(localStorage.getItem(this.key())||'null');if(Array.isArray(v))return v}catch(e){}return QDEF.slice()},
+  set(a){try{localStorage.setItem(this.key(),JSON.stringify(a))}catch(e){}},
+  list(vis){const q=this.get();return q.map(k=>vis.find(m=>m.k===k)).filter(Boolean)},
+  edit(){const vis=MODS.filter(m=>can(m.k)&&!m.hid&&SCREENS[m.k]);const cur=new Set(this.get());const gs=[...new Set(vis.map(m=>m.g))];
+    const body=`<div class="muted" style="margin-bottom:8px">Tick the pages you use every day. They stay in "Daily Work" - one click away from any page.</div><div class="qed">${gs.map(g=>`<div class="qeg"><b>${esc(g)}</b>${vis.filter(m=>m.g===g).map(m=>`<label><input type="checkbox" value="${m.k}" ${cur.has(m.k)?'checked':''}> ${esc(m.t)}</label>`).join('')}</div>`).join('')}</div>`;
+    const md=Modal.open('Daily Work - choose your pages',body,{w:'wide',focus:false,foot:`<button class="btn" data-qdef>Default list</button><span style="flex:1"></span><button class="btn" data-close>Cancel</button><button class="btn pri" data-qsv>Save</button>`});
+    $('[data-qdef]',md).onclick=()=>{$$('.qed input',md).forEach(c=>c.checked=QDEF.includes(c.value))};
+    $('[data-qsv]',md).onclick=()=>{const old=this.get();const on=$$('.qed input',md).filter(c=>c.checked).map(c=>c.value);const keep=old.filter(k=>on.includes(k));on.forEach(k=>{if(!keep.includes(k))keep.push(k)});
+      const ord=k=>{const i=NM_ORDER.indexOf(k);return i<0?999:i};keep.sort((a,b)=>ord(a)-ord(b));this.set(keep);Modal.close(md);drawNav();toast('Daily Work saved')}}};
+document.head.insertAdjacentHTML('beforeend',`<style id="v2250_css">
+#nav.rbody .qsep{flex:none;width:1px;align-self:stretch;margin:4px 6px;background:#cbd5e1}
+#nav.rbody a.qi{padding-left:8px!important;padding-right:8px!important;min-width:0}
+#nav.rbody a.qi>span:not(.bd){display:none!important}
+#nav.rbody a.qi .bd{display:inline-block}
+#nav.rbody a.qed{opacity:.75;border-style:dashed!important}
+.rtabs a[data-g="__q"]{font-weight:800}
+.qed{columns:3 220px;column-gap:18px}.qeg{break-inside:avoid;margin-bottom:10px}.qeg b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:#0f766e;margin-bottom:3px}
+.qeg label{display:flex;gap:7px;align-items:center;padding:2px 0;font-size:13px;cursor:pointer}
+body.sidenav #nav.rbody .sg.qh{color:#fde68a}
+body.sidenav #nav.rbody .sgl .sdv{height:1px;margin:5px 14px;background:rgba(255,255,255,.12)}
+body.sidenav #nav.rbody a.qed{opacity:.7;font-size:12px!important}
+body.sidenav.sidemini:not(.sidex) #nav.rbody .sg.cl+.sgl{display:none!important}
+body.sidenav.sidemini:not(.sidex) #nav.rbody .sg:not(.cl)+.sgl{display:block!important}
+body.sidenav.sidemini:not(.sidex) #nav.rbody .sg.qh+.sgl{display:block!important}
+body.sidenav.sidemini:not(.sidex) #nav.rbody .sgi{display:flex!important}
+#nav.rbody .sgi{display:none}
+body.sidenav.sidemini:not(.sidex) #nav.rbody .sgi{justify-content:center;margin:2px 6px;padding:9px 0;border-radius:7px;color:#7dd3fc;cursor:pointer;font-size:11px;font-weight:800}
+body.sidenav.sidemini:not(.sidex) #nav.rbody .sgi:hover{background:rgba(255,255,255,.1)}
+</style>`);
+let TOP_G=null;let SIDE_OPEN=(()=>{try{return localStorage.getItem('amazdiag_sideopen')}catch(e){return null}})();
+const SG_AB={'Front Desk':'FD','Cash & Due':'C&D','Lab':'LAB','Pharmacy':'PH','Accounts':'ACC','Statements':'ST','Financial Reports':'FR','Marketing':'MKT','HR & Admin':'HR','Setup':'SET'};
+{const _d=drawNav;drawNav=function(){const P=Panel.cur();const flat=P&&P.mods!=='*';if(flat||!MGRP.isNew())return _d.apply(this,arguments);
+  const nav=$('#nav');if(!nav)return;const vis=MODS.filter(m=>can(m.k)&&(!m.hid||m.k===App.cur));const Q=DWQ.list(vis);
+  const home=vis.filter(m=>m.g==='Home'&&!Q.includes(m));const groups=[...new Set(vis.map(m=>m.g))].filter(g=>g!=='Home');const cm=MODS.find(m=>m.k===App.cur);
+  const item=(m,cls)=>`<a data-k="${m.k}" class="${m.k===App.cur?'on':''}${cls?' '+cls:''}" title="${esc(m.t)}">${icon(m.ic)}<span>${esc(m.t)}</span>${m.kb?`<span class="kb">${m.kb}</span>`:''}<span class="bd" data-bd="${m.k}" style="display:none"></span></a>`;
+  const edit=`<a class="qed" data-qe title="Choose the pages that stay in Daily Work">${icon('settings')}<span>Change Daily Work</span></a>`;
+  if(!document.body.classList.contains('sidenav')){
+    const inDaily=cm&&(Q.includes(cm)||cm.g==='Home');
+    if(!TOP_G||(TOP_G!=='__q'&&!groups.includes(TOP_G)))TOP_G=inDaily||!cm?'__q':cm.g;
+    else if(cm&&TOP_G!=='__q'&&cm.g!==TOP_G&&!inDaily)TOP_G=cm.g;
+    else if(cm&&TOP_G==='__q'&&!inDaily)TOP_G=cm.g;
+    const rt=$('#rtabs');if(rt){rt.innerHTML=`<a data-g="__q" class="${TOP_G==='__q'?'on':''}">⚡ Daily Work</a>`+groups.map(g=>`<a data-g="${esc(g)}" class="${g===TOP_G?'on':''}">${esc(g)}</a>`).join('');
+      $$('[data-g]',rt).forEach(a=>a.onclick=()=>{TOP_G=a.dataset.g;drawNav();const n=$('#nav');if(n)n.scrollLeft=0})}
+    let h;if(TOP_G==='__q')h=Q.map(m=>item(m)).join('')+(home.length?'<span class="qsep"></span>'+home.map(m=>item(m)).join(''):'')+edit;
+    else{const L=vis.filter(m=>m.g===TOP_G);h=(Q.length?Q.map(m=>item(m,'qi')).join('')+'<span class="qsep"></span>':'')+L.map(m=>item(m)).join('')}
+    nav.innerHTML=h}
+  else{const q=(nav.querySelector('.sq')||{}).value||'';const qq=q.trim().toLowerCase();const f=L=>L.filter(m=>!qq||m.t.toLowerCase().includes(qq));const sm=SIDEM.get();
+    let html=`<div class="stg" title="${sm==='open'?'Make the menu small':'Open the menu full'}">${sm==='open'?'<b>Hide menu</b><span>«</span>':'<b>Full menu</b><span>»</span>'}</div><input class="sq" placeholder="🔍 Find a menu..." value="${esc(q)}">`;
+    const qL=f(Q),hL=f(home);if(qL.length||hL.length)html+=`<div class="sg qh">⚡ Daily Work</div><div class="sgl">${qL.map(m=>item(m)).join('')}${hL.length?'<div class="sdv"></div>'+hL.map(m=>item(m)).join(''):''}${qq?'':edit}</div>`;
+    const curG=cm&&!Q.includes(cm)&&cm.g!=='Home'?cm.g:null;if(curG&&SIDE_OPEN!==curG&&!drawNav._keep)SIDE_OPEN=curG;drawNav._keep=false;
+    html+=groups.map(g=>{const L=f(vis.filter(m=>m.g===g));if(!L.length)return '';const op=qq||g===SIDE_OPEN;return `<div class="sgi" data-sgo="${esc(g)}" title="${esc(g)}">${SG_AB[g]||esc(g.slice(0,3).toUpperCase())}</div><div class="sg${op?'':' cl'}" data-sg="${esc(g)}">${esc(g)}<i>▾</i></div><div class="sgl">${L.map(m=>item(m)).join('')}</div>`}).join('');
+    nav.innerHTML=html;
+    $$('[data-sg]',nav).forEach(hd=>hd.onclick=()=>{const g=hd.dataset.sg;SIDE_OPEN=SIDE_OPEN===g?'':g;try{localStorage.setItem('amazdiag_sideopen',SIDE_OPEN)}catch(e){}drawNav._keep=true;drawNav()});
+    $$('[data-sgo]',nav).forEach(hd=>hd.onclick=()=>{const g=hd.dataset.sgo;SIDE_OPEN=SIDE_OPEN===g?'':g;try{localStorage.setItem('amazdiag_sideopen',SIDE_OPEN)}catch(e){}drawNav._keep=true;drawNav()});
+    const s=nav.querySelector('.sq');s.oninput=()=>{const pos=s.selectionStart;drawNav._keep=true;drawNav();const n=$('#nav .sq');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}};s.onkeydown=e=>{if(e.key==='Enter'){const a=$('#nav a[data-k]');if(a)a.click()}};
+    nav.querySelector('.stg').onclick=()=>{SIDEM.set(SIDEM.get()==='open'?(S().sideMode==='hover'?'hover':'mini'):'open');document.body.classList.remove('sidex');drawNav._keep=true;drawNav()};
+    const on=nav.querySelector('a.on');if(on&&on.scrollIntoViewIfNeeded)on.scrollIntoViewIfNeeded(false)}
+  $$('a[data-k]',nav).forEach(a=>a.onclick=()=>App.go(a.dataset.k));const qe=$('[data-qe]',nav);if(qe)qe.onclick=()=>DWQ.edit();updateBadges()}}
+{const _r=App.render;App.render=function(){_r.apply(this,arguments);try{const P=Panel.cur();if(!(P&&P.mods!=='*')&&MGRP.isNew())drawNav()}catch(e){}}}
+/* updateBadges: the same page can be in Daily Work and in its module - set every badge */
+{const _u=updateBadges;updateBadges=function(){_u.apply(this,arguments);try{$$('[data-bd]').forEach(e=>{const f=$(`[data-bd="${e.dataset.bd}"]`);if(f&&f!==e){e.textContent=f.textContent;e.style.display=f.style.display}})}catch(x){}}}
+/* All Menu keeps its own big tiles (old groups) */
+{const _a=SCREENS.allmenu.render;SCREENS.allmenu.render=function(el,p){const sv=MODS.map(m=>m.g);MODS.forEach(m=>{if(m.g0!==undefined)m.g=m.g0});try{return _a.call(this,el,p)}finally{MODS.forEach((m,i)=>m.g=sv[i])}}}
+/* Settings → This Computer: menu grouping */
+{const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{const mn=$('#st_mnu',el);if(!mn||$('#st_mgr',el))return;
+   (mn.closest('label,.f')||mn).insertAdjacentHTML('beforebegin',fld('Menu grouping',`<select id="st_mgr">${opts([['new','Modules + Daily Work (new)'],['old','Old 5 groups (Main, Lab, Pharmacy, Business, Setup)']],S().menuGroup==='old'?'old':'new')}</select>`));
+   $('#st_mgr',el).onchange=e=>{const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',menuGroup:e.target.value});MGRP.apply();TOP_G=null;drawNav();toast('Menu grouping saved')}}catch(e){console.warn(e)}}}
+{const n=['Menus are now in modules (main menu → sub menu): Front Desk, Cash & Due, Lab, Pharmacy, Accounts, Statements, Financial Reports, Marketing, HR & Admin, Setup - all account work together, all statements together, all financial reports together, HR & Admin together',
+ '"⚡ Daily Work" - the pages used every day (New Bill, Bill List, Due List, P.Summary, Patients, Lab Worklist, Report Delivery, My Transaction, Cash Collection, Cash Closing...) are always one click away: the first tab on the top menu and the first group on the side menu; on the other tabs they stay as small icons at the left of the button line',
+ 'Each user can choose his own Daily Work pages ("Change Daily Work")',
+ 'Top menu: clicking a module tab shows its sub menu without leaving the page you are on',
+ 'Side menu: one module opens at a time (the module of the page you are on); on the small side menu the module short names open it',
+ 'Settings → General → This Computer → Menu grouping: the old 5 groups can still be chosen',
+ 'Panels (Reception, Lab, Delivery, Doctor, Pharmacy) still show only their own pages; F2, F3, F4, F6, F10 work the same'];
+ const e=CHANGELOG.find(x=>x.v==='2.25.0');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.25.0',d:'2026-12-14',n})}
+
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>
