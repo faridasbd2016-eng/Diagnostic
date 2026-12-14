@@ -1,5 +1,5 @@
 {
-  "version": "2.25.0",
+  "version": "2.25.1",
   "date": "2026-12-14",
-  "notes": "Menus in modules + Daily Work always one click away"
+  "notes": "Old software import brings everything (commission, rates, X-ray reports, expenses, staff, users, reagents)"
 }

@@ -11537,7 +11537,7 @@ Object.assign(DEF_SET,{c5Top:8});
     const b=$('#st_save'),orig=b&&b.onclick;if(b)b.onclick=async()=>{const x=$('#st_c5t',el).value;await (orig&&orig());const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',c5Top:x===''?8:Math.max(0,Math.min(40,num(x)))})}}catch(e){console.warn(e)}}}
 /* ---- 6) Import the old software's data (MEDISpa PostgreSQL backup .sql) - adds patients, bills, payments, reports, doctors, media, P.O and tests; nothing here is changed or removed ---- */
 const MSI={
-  WANT:['patients','investigation_billings','investigation_billing_services','investigation_billing_transactions','tests','test_groups','doctors','media_people','promotion_officers','users','lab_reports','lab_report_results','pathology_report_settings','pathology_report_setting_details','investigation_billing_media_comissions'],
+  WANT:['patients','investigation_billings','investigation_billing_services','investigation_billing_transactions','tests','test_groups','doctors','media_people','promotion_officers','users','lab_reports','lab_report_results','pathology_report_settings','pathology_report_setting_details','investigation_billing_media_comissions','expenses','investigation_billing_doctor_comissions','media_referal_commission_setups','non_lab_results','user_details','employee_designations','employee_departments','employee_salary_assignments','re_agents','logistic_items','product_units','medicines','reporting_consultants','consultant_appointments','hospital_information','logs','employee_login_logout_histories'],
   GRP:{4:'dep_histo',5:'dep_imm',6:'dep_mol',7:'dep_imm',8:'dep_ct',9:'dep_mri',10:'dep_usg',11:'dep_xr',12:'dep_xr',13:'dep_xr',14:'dep_usg',15:'dep_misc',16:'dep_card',17:'dep_card',18:'dep_card',19:'dep_card',20:'dep_card',21:'dep_endo',22:'dep_endo',23:'dep_endo',24:'dep_endo',25:'dep_endo',26:'dep_neuro',27:'dep_neuro',28:'dep_neuro',29:'dep_misc',30:'dep_misc',1:'dep_bio',2:'dep_mic',3:'dep_hem',32:'dep_cp',33:'dep_cp',34:'dep_cp',35:'dep_hem',36:'dep_imm',37:'dep_card',38:'dep_hor'},
   unesc(v){if(v==='\\N')return null;if(v.indexOf('\\')<0)return v;return v.replace(/\\(\d{1,3}|.)/g,(m,c)=>c==='n'?'\n':c==='t'?'\t':c==='r'?'\r':c==='b'?'\b':c==='f'?'\f':c==='v'?'\v':/^\d+$/.test(c)?String.fromCharCode(parseInt(c,8)):c)},
   /* reads only the tables we need from the pg_dump text */
@@ -11545,7 +11545,7 @@ const MSI={
     if(!/COPY public\.investigation_billings \(/.test(txt))throw new Error('This backup has no MEDISpa billing data (investigation_billings)');
     const T={},re=/\nCOPY public\.(\w+) \(([^)]*)\) FROM stdin;\n/g;let m;
     while((m=re.exec(txt))){const name=m[1];if(!this.WANT.includes(name))continue;const st=re.lastIndex;let en=txt.indexOf('\n\\.\n',st-1);if(en<0)en=txt.length;
-      const cols=m[2].split(', ').map(x=>x.replace(/"/g,''));const body=txt.slice(st,en+1);const rows=[];
+      const cols=m[2].split(', ').map(x=>x.replace(/"/g,''));const body=txt.slice(st,en+1);const rows=[];if(name==='logs'||name==='employee_login_logout_histories'){let c=0;for(let i=body.indexOf('\n');i>=0;i=body.indexOf('\n',i+1))c++;T['_n_'+name]=body.trim()?c:0;T[name]=[];re.lastIndex=en;continue}
       if(body.trim()){for(const ln of body.split('\n')){if(!ln)continue;const f=ln.split('\t');const o={};for(let i=0;i<cols.length;i++)o[cols[i]]=this.unesc(f[i]===undefined?'\\N':f[i]);rows.push(o)}}
       T[name]=rows;re.lastIndex=en}
     this.WANT.forEach(k=>{if(!T[k])T[k]=[]});return T},
@@ -11621,38 +11621,85 @@ const MSI={
         const r={id:rid,billId:bill.id,testId:it.testId,testName:it.name,deptId:it.deptId,date:bill.date,ts:bill.ts,status:'delivered',deliveredAt:d?d.at:bill.ts,deliveredBy:'Old software',src:'MEDISpa'};
         if(d){Object.assign(r,{rows:d.rows,rtype:'table',comment:d.comment,collectedAt:bill.ts,doneAt:d.at,doneBy:'Old software',verifiedAt:d.at,verifiedBy:'Old software'})}
         P.add.results.push(r)})});
-    return P},
-  async write(P,prog){const order=['referrers','tests','patients','bills','payments','results'];let n=0;const all=order.reduce((a,c)=>a+P.add[c].length,0);
-    for(const c of order){const L=P.add[c];for(let i=0;i<L.length;i++){const r=L[i];if(!DB.get(c,r.id))DB.put(c,r);n++;if(n%400===0){prog&&prog(n,all);await new Promise(r=>setTimeout(r,0))}}}
+    P._m={BM,TM,TD,RM,RD,RP,PM,U,D};this.plan2(T,P,opt);return P},
+  async write(P,prog){const order=['referrers','tests','patients','bills','payments','results','heads','txns','staff','users','items','drugs'];let n=0;const all=order.reduce((a,c)=>a+(P.add[c]||[]).length,0);
+    for(const c of order){const L=P.add[c]||[];for(let i=0;i<L.length;i++){const r=L[i];if(!DB.get(c,r.id))DB.put(c,r);n++;if(n%400===0){prog&&prog(n,all);await new Promise(r=>setTimeout(r,0))}}}
     prog&&prog(all,all);await DB.flush();return all},
+  /* v2.25.1 - everything else in the backup: doctor commission per bill, media commission rates, X-ray / USG text reports, expenses, staff, users, reagents, medicine names */
+  plan2(T,P,opt={}){const {BM,TM,RM,U}=P._m;const x={text:0,dcomm:0,mrate:0,coll:0,pay:0,notes:[]};['heads','txns','staff','users','items','drugs'].forEach(k=>P.add[k]=[]);P.x=x;
+    const bill=oid=>{const b=BM[oid];return b&&P.add.bills.find(z=>z.id===b.id)};const BI={};P.add.bills.forEach(b=>BI[b.id]=b);const billOf=oid=>BM[oid]&&BI[BM[oid].id];
+    /* doctor commission of each bill */
+    const DC={};T.investigation_billing_doctor_comissions.forEach(r=>{DC[r.bill_id]=num(DC[r.bill_id])+num(r.commission)});
+    Object.keys(DC).forEach(k=>{const b=billOf(k);if(b&&DC[k]>0){b.comm=r2(DC[k]);x.dcomm++}});
+    /* media commission rates (test group → department) */
+    const MR={};T.media_referal_commission_setups.forEach(r=>{if(r.percentage_value==null||r.percentage_value==='')return;const dep=this.GRP[r.test_group_id];if(!dep)return;const m=MR[r.media_people_id]=MR[r.media_people_id]||{};(m[dep]=m[dep]||[]).push(num(r.percentage_value))});
+    const most=a=>{const c={};a.forEach(v=>c[v]=(c[v]||0)+1);return num(Object.keys(c).sort((p,q)=>c[q]-c[p]||num(q)-num(p))[0])};
+    P.add.referrers.forEach(r=>{if(r.type!=='Media'||!String(r.id).startsWith('ms_m'))return;const m=MR[r.id.slice(4)];if(!m)return;const dr={};const all=[];Object.keys(m).forEach(d=>{dr[d]=most(m[d]);all.push(...m[d])});r.rate=most(all);r.drates=dr;x.mrate++});
+    /* X-ray / USG / ECG text reports */
+    const RI={};P.add.results.forEach(r=>RI[r.id]=r);
+    T.non_lab_results.forEach(n=>{const b=billOf(n.inv_id);if(!b)return;const tid=TM[n.test_id]||('ms_t'+n.test_id);const r=RI[b.id+'_'+tid];const t=this.txt(String(n.report_body||'').replace(/<td[^>]*>([\s\S]*?)<\/td>/gi,(m,c)=>c.replace(/<\/?(p|div|br|span)[^>]*>/gi,' ').replace(/\s+/g,' ').trim()+' ').replace(/<\/(p|div|li|tr|h\d)>/gi,'$&\n').replace(/<\/td>/gi,' $&')).replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n');if(!r||!t)return;
+      const at=this.ts(n.updated_at)||this.ts(n.created_at)||b.ts;Object.assign(r,{rtype:'text',text:(n.report_title&&n.report_title.trim().length>1?n.report_title.trim()+'\n\n':'')+t,collectedAt:b.ts,doneAt:at,doneBy:'Old software',verifiedAt:at,verifiedBy:'Old software'});x.text++});
+    /* expenses */
+    const heads=DB.all('heads');T.expenses.forEach(e=>{const hn=String(e.head_name||e.category_name||'Others').trim();let h=heads.find(z=>z.type==='out'&&this.n(z.name)===this.n(hn))||P.add.heads.find(z=>this.n(z.name)===this.n(hn));
+      if(!h){h={id:'ms_h'+(e.account_head_id||this.n(hn)),type:'out',name:hn,src:'MEDISpa'};if(!DB.get('heads',h.id))P.add.heads.push(h)}
+      const id='ms_x'+e.id;if(DB.get('txns',id))return;const t=this.ts(e.expense_date_time)||this.ts(e.created_at);
+      P.add.txns.push({id,type:'out',date:this.d(e.expense_date_time||e.created_at),ts:t,headId:h.id,amount:r2(num(e.amount)),mode:'Cash',accId:'',note:[this.txt(e.description),e.expense_by?'By: '+e.expense_by:''].filter(Boolean).join(' · '),by:U[e.saved_by]||'',src:'MEDISpa'})});
+    /* staff and users */
+    const DG={},DP={},UD={},SA={};T.employee_designations.forEach(d=>DG[d.id]=d.name);T.employee_departments.forEach(d=>DP[d.id]=String(d.dept_name||'').replace(/\s+/g,' ').trim());T.user_details.forEach(d=>UD[d.user_id]=d);T.employee_salary_assignments.forEach(d=>{if(!SA[d.user_id]||String(d.effective_from)>String(SA[d.user_id].effective_from))SA[d.user_id]=d});
+    const stf=DB.all('staff'),usr=DB.all('users');
+    T.users.forEach(u=>{const d=UD[u.id];if(!d)return;const desig=String(DG[d.designation_id]||'').trim(),dept=DP[d.department_id]||'',sal=SA[u.id]||{};const name=String(u.name||'').trim();
+      const sid='ms_s'+u.id;if(!DB.get('staff',sid)&&!stf.some(z=>this.n(z.name)===this.n(name)))P.add.staff.push({id:sid,name,dept,desig,rank:typeof staffDeptRank==='function'?staffDeptRank(dept):9,phone:String(u.phone||'').replace(/^0$/,''),salary:num(sal.salary),join:this.d(d.joining_date||sal.effective_from||u.created_at),address:'',active:String(u.status)!=='0',src:'MEDISpa'});
+      const un=String(u.email||'').replace(/^@/,'').trim().toLowerCase();if(!un)return;const uid2='ms_u'+u.id;
+      if(DB.get('users',uid2))return;if(usr.some(z=>String(z.username||'').toLowerCase()===un)&&un==='admin'){x.notes.push('User "admin" is already here - not added again');return}let un2=un;if(usr.some(z=>String(z.username||'').toLowerCase()===un2)||P.add.users.some(z=>z.username===un2)){un2=un+u.id;x.notes.push(`User ID "${un}" is used twice in the old software - ${name} gets "${un2}"`)}
+      const g=(desig+' '+dept).toLowerCase();const role=/admin|manager|director/.test(g)?'manager':/lab|x-ray|xray|radiolog|techn|patholog/.test(g)?'lab':/account/.test(g)?'accounts':'reception';
+      P.add.users.push({id:uid2,name,username:un2,pass:'',role,active:false,src:'MEDISpa'})});
+    /* reagents and lab items */
+    const UN={};T.product_units.forEach(z=>UN[z.id]=z.name);const its=DB.all('items');
+    [['re_agents','Reagent','ms_ra'],['logistic_items','Lab item','ms_li']].forEach(([k,cat,pre])=>T[k].forEach(r=>{const nm=String(r.name||'').trim();if(!nm||String(r.status)==='0')return;
+      if(DB.get('items',pre+r.id)||its.some(z=>this.n(z.name)===this.n(nm))||P.add.items.some(z=>this.n(z.name)===this.n(nm)))return;P.add.items.push({id:pre+r.id,name:nm,cat,unit:UN[r.unit_id]||'Pcs',min:num(r.re_order_level),deptId:'',src:'MEDISpa'})}));
+    /* medicine names (optional) */
+    if(opt.med){const dr=new Set(DB.all('drugs').map(z=>this.n(z.name)));T.medicines.forEach(m=>{const nm=String(m.name||'').trim();const k=this.n(nm);if(!nm||String(m.status)==='0'||dr.has(k))return;dr.add(k);P.add.drugs.push({id:'ms_md'+m.id,name:nm,uses:0,src:'MEDISpa'})})}
+    /* check: the old collection = the payments here */
+    T.investigation_billing_transactions.forEach(t=>{if(String(t.payment_type)==='1')x.coll+=num(t.paid);x.coll+=num(t.due_collection)});x.coll=r2(x.coll);
+    x.pay=r2(P.add.payments.filter(y=>y.amount>0).reduce((a,y)=>a+y.amount,0));
+    const nr=n=>String(n||'').replace(/\s+/g,' ').trim();
+    if(T.reporting_consultants.length)x.notes.push('Report signatures in the old software: '+T.reporting_consultants.map(c=>[c.name,c.identity_1,c.identity_2,c.identity_3].filter(v=>v&&v.trim()).map(nr).join(', ')).join(' | ')+' - put them in Test Setup → Departments → Signature (with their signature picture).');
+    const ca=T.consultant_appointments.length;if(ca)x.notes.push(`${ca} doctor chamber serial (OPD) in the old software is only shown here, not brought (no fee was paid).`);
+    const h=T.hospital_information[0];if(h&&h.name)x.notes.push(`Center name in the old software: ${nr(h.name)}.`);
+    if(T._n_logs||T._n_employee_login_logout_histories)x.notes.push(`Not needed here: the old software's web activity log (${T._n_logs||0} lines) and login history (${T._n_employee_login_logout_histories||0}).`);
+    delete P._m},
   WIPE:['patients','bills','payments','results','commPays','conPays','appointments','holds','reqs','rx','closings','sq','bin'],
-  async wipe(){const data={};COLS.forEach(c=>data[c]=DB.d[c]);download(`AMAZ_Diagnostic_Backup_before_import_${today()}.json`,JSON.stringify({app:'AMAZ_DIAGNOSTIC',ver:APP.ver,exported:Date.now(),by:Auth.user?Auth.user.name:'-',data}));
-    let n=0;for(const c of this.WIPE){if(!DB.d[c])continue;for(const id of Object.keys(DB.d[c])){const r=DB.d[c][id];if(r&&!r._d){DB.del(c,id);n++;if(n%500===0)await new Promise(z=>setTimeout(z,0))}}}
+  WIPE2:['referrers','txns','staff','payroll','items','stockTx','corporates'],
+  async wipe(all){const data={};COLS.forEach(c=>data[c]=DB.d[c]);download(`AMAZ_Diagnostic_Backup_before_import_${today()}.json`,JSON.stringify({app:'AMAZ_DIAGNOSTIC',ver:APP.ver,exported:Date.now(),by:Auth.user?Auth.user.name:'-',data}));
+    let n=0;for(const c of (all?this.WIPE.concat(this.WIPE2):this.WIPE)){if(!DB.d[c])continue;for(const id of Object.keys(DB.d[c])){const r=DB.d[c][id];if(r&&!r._d){DB.del(c,id);n++;if(n%500===0)await new Promise(z=>setTimeout(z,0))}}}
     Object.keys(DB.meta).forEach(k=>{if(/^seqs?_/.test(k))delete DB.meta[k]});try{localStorage.removeItem(BNS.key)}catch(e){}try{Draft.clear()}catch(e){}
     log('Data deleted before import',n+' records (bills, patients, payments, reports …)');await DB.flush();return n},
   card(el){if(!Auth.user||Auth.user.role!=='admin'||$('#msi_card',el))return;
     el.insertAdjacentHTML('beforeend',`<div class="card" id="msi_card"><div class="ch">📥 Bring data from the old software (MEDISpa backup .sql)</div>
-      <div class="muted" style="font-size:12.5px;line-height:1.6">Choose the old software's database backup (for example <b>db_backup_2026-12-14.sql</b>). It adds the old <b>patients, bills, payments and due collections, lab reports, doctors, media, P.O and tests</b>. Nothing in this software is changed or removed. Doctors, media, P.O, tests and patients that are already here (same name, same mobile) are used, not added again. Running it again with a newer backup adds only what is new.<br>
+      <div class="muted" style="font-size:12.5px;line-height:1.6">Choose the old software's database backup (for example <b>db_backup_2026-12-14.sql</b>). It adds the old <b>patients, bills, payments, due collections, refunds, lab reports, X-ray / USG text reports, doctors, media, P.O (with media commission rates), doctor and media commission of every bill, tests with their report parameters, expenses, staff, users (login stays off until you give a password), reagents and lab items</b>. Without the delete tick below nothing here is changed or removed. Doctors, media, P.O, tests and patients that are already here (same name, same mobile) are used, not added again. Running it again with a newer backup adds only what is new.<br>
       Old bill numbers stay the same. If a number is already used here, the old bill gets "-old" at the end (for example 26121-old). New bills continue after the last old number.<br>
-      Old commission payments to media and the old users / passwords are not brought.</div>
-      <label class="chk" style="margin-top:10px;padding:8px 10px;border:1.5px solid #fca5a5;border-radius:10px;background:#fef2f2;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="msi_wipe" checked style="margin-top:3px"><span><b style="color:#b91c1c">Delete the data now in this software first (test / trial data)</b><br><span style="font-size:12px">All bills, patients, payments, reports, doctor serials, prescriptions, held bills, requests and cash closings now here are deleted on every computer, then only the client's old data is brought in. Settings, users, tests, doctors / media / P.O, accounts and pharmacy stay. A backup of the current data is downloaded first.</span></span></label>
-      <label class="chk" style="margin-top:8px"><input type="checkbox" id="msi_all"> Also add the old tests that are missing here as active tests (off = only the tests used in old bills, kept hidden from New Bill)</label>
+      Not brought: the old passwords (they are locked in the old software - give each user a new password in Users and Roles), the old software's web activity log and login sessions.</div>
+      <label class="chk" style="margin-top:10px;padding:8px 10px;border:1.5px solid #fca5a5;border-radius:10px;background:#fef2f2;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="msi_wipe" checked style="margin-top:3px"><span><b style="color:#b91c1c">Delete the data now in this software first (test / trial data)</b><br><span style="font-size:12px">All bills, patients, payments, reports, doctor serials, prescriptions, held bills, requests and cash closings now here are deleted on every computer, then only the client's old data is brought in. Settings, users, tests and pharmacy stay. A backup of the current data is downloaded first.</span></span></label>
+      <label class="chk" style="margin-top:6px;padding:6px 10px;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="msi_wipe2" checked style="margin-top:3px"><span>Also delete the doctors / media / P.O, income-expense entries, staff, corporate clients and lab items now here (the client's own come from the backup)</span></label>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="msi_all" checked> Add every old test (with its rate) that is missing here as an active test (off = only the tests used in old bills, kept hidden from New Bill)</label>
+      <label class="chk" style="margin-top:4px"><input type="checkbox" id="msi_med"> Also add the old software's medicine name list for prescriptions (about 28,600 names - this is MEDISpa's built-in list, not the client's own data; it makes cloud sync slower)</label>
       <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><input type="file" id="msi_f" accept=".sql,.txt"><button class="btn btn-o" id="msi_chk">🔍 Check the file</button><button class="btn btn-a" id="msi_go" disabled>📥 Import</button></div>
       <div id="msi_out" style="margin-top:10px"></div></div>`);
     let T=null,P=null;const out=$('#msi_out',el),go=$('#msi_go',el);
-    const show=()=>{const a=P.add;const tb=(k,v)=>`<tr><td>${k}</td><td class="r"><b>${v}</b></td></tr>`;
-      out.innerHTML=`<table class="tbl" style="max-width:560px"><thead><tr><th>Will be added</th><th class="r">Count</th></tr></thead><tbody>${tb('Patients',a.patients.length)}${tb('Bills',a.bills.length)}${tb('Payments / due collections / refunds',a.payments.length)}${tb('Test reports (results)',a.results.length)}${tb('Doctors / Media / P.O',a.referrers.length)}${tb('Tests',a.tests.length)}</tbody></table>
+    const show=()=>{const a=P.add;['txns','staff','users','items','drugs','heads'].forEach(k=>a[k]=a[k]||[]);const tb=(k,v)=>`<tr><td>${k}</td><td class="r"><b>${v}</b></td></tr>`;
+      out.innerHTML=`<table class="tbl" style="max-width:560px"><thead><tr><th>Will be added</th><th class="r">Count</th></tr></thead><tbody>${tb('Patients',a.patients.length)}${tb('Bills',a.bills.length)}${tb('Payments / due collections / refunds',a.payments.length)}${tb('Test reports (results)',a.results.length)}${tb('Doctors / Media / P.O',a.referrers.length)}${tb('Tests',a.tests.length)}${tb('X-ray / USG text reports (inside the reports above)',P.x.text)}${tb('Bills with doctor commission (inside the bills above)',P.x.dcomm)}${tb('Media with commission rates (inside the media above)',P.x.mrate)}${tb('Expenses',a.txns.length)}${tb('Staff',a.staff.length)}${tb('Users (login off until a password is given)',a.users.length)}${tb('Reagents and lab items',a.items.length)}${a.drugs.length?tb('Medicine names for prescriptions',a.drugs.length):''}</tbody></table>
+       <div class="muted" style="font-size:12.5px;margin-top:6px">Check: old software collection Tk ${money(P.x.coll)} = payments here Tk ${money(P.x.pay)} ${Math.abs(P.x.coll-P.x.pay)<1?'✓':'✗'}${P.x.notes.length?'<br>'+P.x.notes.map(esc).join('<br>'):''}</div>
        <div class="muted" style="font-size:12.5px;margin-top:6px">Already here, so used and not added again: ${P.same.doctor} doctors, ${P.same.media} media, ${P.same.po} P.O, ${P.same.test} tests, ${P.same.patient} patients.${P.skip?` ${P.skip} bills were imported before (skipped).`:''}</div>
        ${P.renum.length?`<div class="alert w" style="margin-top:8px">${P.renum.length} old bill number(s) are already used here, so they get "-old": ${P.renum.slice(0,12).map(x=>esc(x[1])).join(', ')}${P.renum.length>12?' …':''}</div>`:''}
        ${P.chk.bad?`<div class="muted" style="font-size:12px;margin-top:4px">${P.chk.bad} bill(s) had a due in the old software that did not match its payments; the due here is worked out from the payments.</div>`:''}
        ${P.warn.length?`<div class="muted" style="font-size:12px;margin-top:4px">${P.warn.slice(0,5).map(esc).join('<br>')}</div>`:''}`;
       go.disabled=!(a.bills.length||a.patients.length||a.referrers.length||a.tests.length)};
     $('#msi_chk',el).onclick=async e=>{const f=$('#msi_f',el).files[0];if(!f)return toast('Choose the .sql backup file first','err');e.target.disabled=true;out.innerHTML='<span class="muted">Reading the file … (a big file takes some seconds)</span>';
-      try{await new Promise(r=>setTimeout(r,30));const txt=await f.text();T=this.parse(txt);P=this.plan(T,{allTests:$('#msi_all',el).checked});show()}catch(x){out.innerHTML=`<span class="err">${esc(x.message)}</span>`;console.warn(x)}e.target.disabled=false};
-    $('#msi_all',el).onchange=()=>{if(T){P=this.plan(T,{allTests:$('#msi_all',el).checked});show()}};
+      try{await new Promise(r=>setTimeout(r,30));const txt=await f.text();T=this.parse(txt);P=this.plan(T,{allTests:$('#msi_all',el).checked,med:$('#msi_med',el).checked});show()}catch(x){out.innerHTML=`<span class="err">${esc(x.message)}</span>`;console.warn(x)}e.target.disabled=false};
+    $('#msi_all',el).onchange=$('#msi_med',el).onchange=()=>{if(T){P=this.plan(T,{allTests:$('#msi_all',el).checked,med:$('#msi_med',el).checked});show()}};
     go.onclick=async()=>{if(!P)return;const a=P.add;if(!await ask(`Add ${a.bills.length} bills, ${a.patients.length} patients, ${a.payments.length} payments and ${a.results.length} reports from the old software? Take a backup first (Backup and Cloud). Nothing here is changed or removed.`,{ok:'Import'}))return;
       const wipe=$('#msi_wipe',el).checked;if(wipe&&!await ask('The bills, patients, payments and reports now in this software will be DELETED on every computer before the import. A backup is downloaded first. Continue?',{danger:true,ok:'Delete and import'}))return;
-      go.disabled=true;$('#msi_chk',el).disabled=true;try{if(wipe){out.innerHTML='<div class="muted">Taking a backup and deleting the current data …</div>';await new Promise(r=>setTimeout(r,30));const w=await this.wipe();P=this.plan(T,{allTests:$('#msi_all',el).checked});out.innerHTML=`<div class="muted">${w} old records deleted. Importing …</div>`}
+      go.disabled=true;$('#msi_chk',el).disabled=true;try{if(wipe){out.innerHTML='<div class="muted">Taking a backup and deleting the current data …</div>';await new Promise(r=>setTimeout(r,30));const w=await this.wipe($('#msi_wipe2',el).checked);P=this.plan(T,{allTests:$('#msi_all',el).checked,med:$('#msi_med',el).checked});out.innerHTML=`<div class="muted">${w} old records deleted. Importing …</div>`}
         const n=await this.write(P,(i,t)=>{out.innerHTML=`<div class="muted">Saving … ${i} / ${t}</div>`});
         log('Import from old software',`MEDISpa: ${a.bills.length} bills, ${a.patients.length} patients, ${a.payments.length} payments, ${a.results.length} reports, ${a.referrers.length} doctors/media/P.O, ${a.tests.length} tests`);
         out.innerHTML=`<div class="alert s">✓ Done - ${wipe?'the old test data was deleted and ':''}${n} records added. ${P.renum.length?P.renum.length+' old bill number(s) got "-old". ':''}If cloud / Local Server is on, they are sent to the other computers now.</div>`;T=P=null;toast('Old software data imported')}catch(x){out.innerHTML=`<span class="err">${esc(x.message)}</span>`;$('#msi_chk',el).disabled=false}}}};
@@ -12061,6 +12108,9 @@ const SG_AB={'Front Desk':'FD','Cash & Due':'C&D','Lab':'LAB','Pharmacy':'PH','A
  'Settings → General → This Computer → Menu grouping: the old 5 groups can still be chosen',
  'Panels (Reception, Lab, Delivery, Doctor, Pharmacy) still show only their own pages; F2, F3, F4, F6, F10 work the same'];
  const e=CHANGELOG.find(x=>x.v==='2.25.0');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.25.0',d:'2026-12-14',n})}
+
+/* ===================== v2.25.1 — old software import brings everything ===================== */
+{const n=['Old software import (MEDISpa .sql) now brings everything the client used: the doctor commission of every bill, the media commission rates (per department), X-ray / USG text reports, expenses, staff, users (login stays off until a new password is given), reagents and lab items, and all old tests with their rates; it shows a check that the old collection equals the payments brought','"Delete the data now in this software first" can also delete the trial doctors / media / P.O, income-expense entries, staff, corporate clients and lab items, so only the client\'s data stays - on every computer and in the cloud','The old medicine name list (about 28,600 names) can be added for prescriptions if wanted'];const e=CHANGELOG.find(x=>x.v==='2.25.1');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.25.1',d:'2026-12-14',n})}
 
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
