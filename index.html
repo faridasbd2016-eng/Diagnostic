@@ -11538,7 +11538,7 @@ Object.assign(DEF_SET,{c5Top:8});
     const b=$('#st_save'),orig=b&&b.onclick;if(b)b.onclick=async()=>{const x=$('#st_c5t',el).value;await (orig&&orig());const cur=DB.get('settings','main')||DEF_SET;DB.put('settings',{...cur,id:'main',c5Top:x===''?8:Math.max(0,Math.min(40,num(x)))})}}catch(e){console.warn(e)}}}
 /* ---- 6) Import the old software's data (MEDISpa PostgreSQL backup .sql) - adds patients, bills, payments, reports, doctors, media, P.O and tests; nothing here is changed or removed ---- */
 const MSI={
-  WANT:['patients','investigation_billings','investigation_billing_services','investigation_billing_transactions','tests','test_groups','doctors','media_people','promotion_officers','users','lab_reports','lab_report_results','pathology_report_settings','pathology_report_setting_details','investigation_billing_media_comissions','expenses','investigation_billing_doctor_comissions','media_referal_commission_setups','non_lab_results','user_details','employee_designations','employee_departments','employee_salary_assignments','re_agents','logistic_items','product_units','medicines','reporting_consultants','consultant_appointments','hospital_information','logs','employee_login_logout_histories'],
+  WANT:['patients','investigation_billings','investigation_billing_services','investigation_billing_transactions','tests','test_groups','doctors','media_people','promotion_officers','users','lab_reports','lab_report_results','pathology_report_settings','pathology_report_setting_details','investigation_billing_media_comissions','specimens','expenses','investigation_billing_doctor_comissions','media_referal_commission_setups','non_lab_results','user_details','employee_designations','employee_departments','employee_salary_assignments','re_agents','logistic_items','product_units','medicines','reporting_consultants','consultant_appointments','hospital_information','logs','employee_login_logout_histories'],
   GRP:{4:'dep_histo',5:'dep_imm',6:'dep_mol',7:'dep_imm',8:'dep_ct',9:'dep_mri',10:'dep_usg',11:'dep_xr',12:'dep_xr',13:'dep_xr',14:'dep_usg',15:'dep_misc',16:'dep_card',17:'dep_card',18:'dep_card',19:'dep_card',20:'dep_card',21:'dep_endo',22:'dep_endo',23:'dep_endo',24:'dep_endo',25:'dep_endo',26:'dep_neuro',27:'dep_neuro',28:'dep_neuro',29:'dep_misc',30:'dep_misc',1:'dep_bio',2:'dep_mic',3:'dep_hem',32:'dep_cp',33:'dep_cp',34:'dep_cp',35:'dep_hem',36:'dep_imm',37:'dep_card',38:'dep_hor'},
   unesc(v){if(v==='\\N')return null;if(v.indexOf('\\')<0)return v;return v.replace(/\\(\d{1,3}|.)/g,(m,c)=>c==='n'?'\n':c==='t'?'\t':c==='r'?'\r':c==='b'?'\b':c==='f'?'\f':c==='v'?'\v':/^\d+$/.test(c)?String.fromCharCode(parseInt(c,8)):c)},
   /* reads only the tables we need from the pg_dump text */
@@ -11569,12 +11569,12 @@ const MSI={
     const PS=by(T.pathology_report_settings),PD={};T.pathology_report_setting_details.forEach(x=>{(PD[x.pathology_setting_id]=PD[x.pathology_setting_id]||[]).push(x)});
     const setOfTest={};T.pathology_report_settings.forEach(s=>{if(s.test_id&&!setOfTest[s.test_id])setOfTest[s.test_id]=s.id});
     const paramsOf=tid=>{const sid=setOfTest[tid];if(!sid)return [];return (PD[sid]||[]).sort((a,b)=>num(a.report_order)-num(b.report_order)).map(x=>({n:String(x.test_parameter||'').trim(),u:String(x.result_unit||'').trim(),r:this.txt(x.normal_value)}))};
-    const TM={},TD={};
+    const TM={},TD={};const SPN={};(T.specimens||[]).forEach(x=>SPN[x.id]=String(x.name||'').trim());P.upd=P.upd||[];
     T.tests.forEach(t=>{const sn=String(t.short_name||'').trim();const ex=tByName[this.n(t.name)]||(sn.length>1&&tByCode[sn.toLowerCase()]&&this.n(tByCode[sn.toLowerCase()].name).slice(0,6)===this.n(t.name).slice(0,6)?tByCode[sn.toLowerCase()]:null);
-      if(ex){TM[t.id]=ex.id;TD[t.id]=ex.deptId;P.same.test++;return}
+      if(ex){TM[t.id]=ex.id;TD[t.id]=ex.deptId;P.same.test++;if(!ex.sample&&SPN[t.specimen_id]&&ex.src==='MEDISpa')P.upd.push(['tests',{...ex,sample:SPN[t.specimen_id]}]);return}
       const act=String(t.status)!=='0';if(!used.has(t.id)&&!(opt.allTests&&act))return;
       const dep=this.GRP[t.group_id]&&deps.has(this.GRP[t.group_id])?this.GRP[t.group_id]:(deps.has('dep_misc')?'dep_misc':[...deps][0]);const id='ms_t'+t.id;TM[t.id]=id;TD[t.id]=dep;
-      if(!DB.get('tests',id))P.add.tests.push({id,code:(sn.length>1&&sn.length<=12?sn:'M'+(t.code||t.id)).toUpperCase(),name:String(t.name||'').trim(),deptId:dep,price:num(t.rate),sample:'',params:paramsOf(t.id),active:!!(opt.allTests&&act),cons:[],src:'MEDISpa'})});
+      if(!DB.get('tests',id))P.add.tests.push({id,code:(sn.length>1&&sn.length<=12?sn:'M'+(t.code||t.id)).toUpperCase(),name:String(t.name||'').trim(),deptId:dep,price:num(t.rate),sample:SPN[t.specimen_id]||'',params:paramsOf(t.id),active:!!(opt.allTests&&act),cons:[],src:'MEDISpa'})});
     /* patients */
     const pats=DB.all('patients');const pKey={};pats.forEach(p=>{const k=String(p.phone||'').replace(/\D/g,'')+'|'+this.n(p.name);if(k.length>2)pKey[k]=p});
     const sexOf=g=>/^f/i.test(g||'')?'F':/^m/i.test(g||'')?'M':g?'O':'M';
@@ -11596,7 +11596,7 @@ const MSI={
       let no=String(b.bill_id||'').trim()||('MS'+b.id);if(nos.has(no)){const nn=no+'-old';P.renum.push([no,nn]);no=nn}
       BM[b.id]={id,no};if(DB.get('bills',id)){P.skip++;return}
       const sv=(SV[b.id]||[]).sort((x,y)=>num(x.id)-num(y.id)),tx=(TX[b.id]||[]).sort((x,y)=>this.ts(x.created_at)-this.ts(y.created_at)||num(x.id)-num(y.id));
-      const items=sv.filter(s=>String(s.is_refunded)!=='1'&&String(s.is_refunded)!=='t').map(s=>{const tid=TM[s.test_id]||('ms_t'+s.test_id);const t=DB.get('tests',tid)||P.add.tests.find(x=>x.id===tid)||{};return {testId:tid,code:t.code||'',name:String(s.test_name||t.name||'').trim(),deptId:TD[s.test_id]||t.deptId||'dep_misc',price:r2(num(s.rate)*(num(s.qty)||1)),pkgIds:null}});
+      const items=sv.filter(s=>String(s.is_refunded)!=='1'&&String(s.is_refunded)!=='t').map(s=>{if(!s.test_id||s.test_id==='\\N'){const lt=this.logi(s.test_name,P);return {testId:lt.id,code:lt.code,name:String(s.test_name||lt.name).trim(),deptId:lt.deptId,price:r2(num(s.rate)*(num(s.qty)||1)),pkgIds:null}}const tid=TM[s.test_id]||('ms_t'+s.test_id);const t=DB.get('tests',tid)||P.add.tests.find(x=>x.id===tid)||{};return {testId:tid,code:t.code||'',name:String(s.test_name||t.name||'').trim(),deptId:TD[s.test_id]||t.deptId||'dep_misc',price:r2(num(s.rate)*(num(s.qty)||1)),pkgIds:null}});
       const aoc=r2(tx.reduce((a,x)=>a+num(x.aoc),0));const sub=r2(items.reduce((a,x)=>a+num(x.price),0));
       const net=r2(Math.max(0,num(b.payable)-aoc));let disc=r2(num(b.discount));if(Math.abs(sub-disc-net)>0.5)disc=r2(Math.max(0,sub-net));
       const dueDisc=tx.filter(x=>num(x.due_discount)>0).map(x=>({amt:r2(num(x.due_discount)),date:this.d(x.created_at),ts:this.ts(x.created_at),by:U[x.collected_by||x.saved_by]||'',ap:''}));
@@ -11618,14 +11618,14 @@ const MSI={
       (LRB[oid]||[]).forEach(l=>{const g={};(RES[l.id]||[]).forEach(x=>(g[x.report_setting_id]=g[x.report_setting_id]||[]).push(x));
         Object.keys(g).forEach(sid=>{const s=PS[sid];if(!s)return;const tid=TM[s.test_id]||('ms_t'+s.test_id);const rows=g[sid].map(x=>{const dd=PDi[x.report_setting_details_id]||{};return {o:num(dd.report_order),g:0,n:String(dd.test_parameter||'').trim(),u:String(dd.result_unit||'').trim(),r:this.txt(dd.normal_value),lo:'',hi:'',flo:'',fhi:'',f:'',cl:'',ch:'',v:String(x.r_result??'').trim()}}).filter(x=>x.n||x.v).sort((a,b)=>a.o-b.o).map(({o,...x})=>x);
           const at=this.ts(l.updated_at)||this.ts(l.created_at)||bill.ts;done[tid]={rows,comment:this.txt(l.comment),at}})});
-      bill.items.forEach(it=>{const rid=bill.id+'_'+it.testId;if(seen.has(rid))return;seen.add(rid);const d=done[it.testId];
+      bill.items.forEach(it=>{if(String(it.testId).startsWith('ms_lg_'))return;const rid=bill.id+'_'+it.testId;if(seen.has(rid))return;seen.add(rid);const d=done[it.testId];
         const r={id:rid,billId:bill.id,testId:it.testId,testName:it.name,deptId:it.deptId,date:bill.date,ts:bill.ts,status:'delivered',deliveredAt:d?d.at:bill.ts,deliveredBy:'Old software',src:'MEDISpa'};
-        if(d){Object.assign(r,{rows:d.rows,rtype:'table',comment:d.comment,collectedAt:bill.ts,doneAt:d.at,doneBy:'Old software',verifiedAt:d.at,verifiedBy:'Old software'})}
+        if(!d||!(d.rows||[]).some(x=>String(x.v??'').trim()))r.oldEmpty=true;if(d){Object.assign(r,{rows:d.rows,rtype:'table',comment:d.comment,collectedAt:bill.ts,doneAt:d.at,doneBy:'Old software',verifiedAt:d.at,verifiedBy:'Old software'})}
         P.add.results.push(r)})});
     P._m={BM,TM,TD,RM,RD,RP,PM,U,D};this.plan2(T,P,opt);return P},
   async write(P,prog){const order=['referrers','tests','patients','bills','payments','results','heads','txns','staff','users','items','drugs'];let n=0;const all=order.reduce((a,c)=>a+(P.add[c]||[]).length,0);
     for(const c of order){const L=P.add[c]||[];for(let i=0;i<L.length;i++){const r=L[i];if(!DB.get(c,r.id))DB.put(c,r);n++;if(n%400===0){prog&&prog(n,all);await new Promise(r=>setTimeout(r,0))}}}
-    prog&&prog(all,all);await DB.flush();return all},
+    (P.upd||[]).forEach(([c,r])=>DB.put(c,r));prog&&prog(all,all);await DB.flush();return all},
   /* v2.25.1 - everything else in the backup: doctor commission per bill, media commission rates, X-ray / USG text reports, expenses, staff, users, reagents, medicine names */
   plan2(T,P,opt={}){const {BM,TM,RM,U}=P._m;const x={text:0,dcomm:0,mrate:0,coll:0,pay:0,notes:[]};['heads','txns','staff','users','items','drugs'].forEach(k=>P.add[k]=[]);P.x=x;
     const bill=oid=>{const b=BM[oid];return b&&P.add.bills.find(z=>z.id===b.id)};const BI={};P.add.bills.forEach(b=>BI[b.id]=b);const billOf=oid=>BM[oid]&&BI[BM[oid].id];
@@ -11639,7 +11639,7 @@ const MSI={
     /* X-ray / USG / ECG text reports */
     const RI={};P.add.results.forEach(r=>RI[r.id]=r);
     T.non_lab_results.forEach(n=>{const b=billOf(n.inv_id);if(!b)return;const tid=TM[n.test_id]||('ms_t'+n.test_id);const r=RI[b.id+'_'+tid];const t=this.txt(String(n.report_body||'').replace(/<td[^>]*>([\s\S]*?)<\/td>/gi,(m,c)=>c.replace(/<\/?(p|div|br|span)[^>]*>/gi,' ').replace(/\s+/g,' ').trim()+' ').replace(/<\/(p|div|li|tr|h\d)>/gi,'$&\n').replace(/<\/td>/gi,' $&')).replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n');if(!r||!t)return;
-      const at=this.ts(n.updated_at)||this.ts(n.created_at)||b.ts;Object.assign(r,{rtype:'text',text:(n.report_title&&n.report_title.trim().length>1?n.report_title.trim()+'\n\n':'')+t,collectedAt:b.ts,doneAt:at,doneBy:'Old software',verifiedAt:at,verifiedBy:'Old software'});x.text++});
+      const at=this.ts(n.updated_at)||this.ts(n.created_at)||b.ts;Object.assign(r,{oldEmpty:false,rtype:'text',text:(n.report_title&&n.report_title.trim().length>1?n.report_title.trim()+'\n\n':'')+t,collectedAt:b.ts,doneAt:at,doneBy:'Old software',verifiedAt:at,verifiedBy:'Old software'});x.text++});
     /* expenses */
     const heads=DB.all('heads');T.expenses.forEach(e=>{const hn=String(e.head_name||e.category_name||'Others').trim();let h=heads.find(z=>z.type==='out'&&this.n(z.name)===this.n(hn))||P.add.heads.find(z=>this.n(z.name)===this.n(hn));
       if(!h){h={id:'ms_h'+(e.account_head_id||this.n(hn)),type:'out',name:hn,src:'MEDISpa'};if(!DB.get('heads',h.id))P.add.heads.push(h)}
@@ -11670,6 +11670,8 @@ const MSI={
     if(T._n_logs||T._n_employee_login_logout_histories)x.notes.push(`Not needed here: the old software's web activity log (${T._n_logs||0} lines) and login history (${T._n_employee_login_logout_histories||0}).`);
     delete P._m},
   WIPE:['patients','bills','payments','results','commPays','conPays','appointments','holds','reqs','rx','closings','sq','bin'],
+  logi(name,P){const nm=String(name||'Logistic item').replace(/\s+/g,' ').trim();const id='ms_lg_'+this.n(nm).replace(/[^a-z0-9]/g,'').slice(0,40);let t=DB.get('tests',id)||P.add.tests.find(x=>x.id===id);
+    if(!t){const dep=(DB.all('departments').find(d=>/service|charge/i.test(d.name))||{}).id||'dep_svc';t={id,code:('LG'+nm.replace(/[^A-Za-z]/g,'').slice(0,4)).toUpperCase(),name:nm,deptId:dep,price:0,sample:'',params:[],tpl:'',active:false,noReport:true,noComm:true,cons:[],src:'MEDISpa'};P.add.tests.push(t)}return t},
   WIPE2:['referrers','txns','staff','payroll','items','stockTx','corporates'],
   async wipe(all){const data={};COLS.forEach(c=>data[c]=DB.d[c]);download(`AMAZ_Diagnostic_Backup_before_import_${today()}.json`,JSON.stringify({app:'AMAZ_DIAGNOSTIC',ver:APP.ver,exported:Date.now(),by:Auth.user?Auth.user.name:'-',data}));
     let n=0;for(const c of (all?this.WIPE.concat(this.WIPE2):this.WIPE)){if(!DB.d[c])continue;for(const id of Object.keys(DB.d[c])){const r=DB.d[c][id];if(r&&!r._d){DB.del(c,id);n++;if(n%500===0)await new Promise(z=>setTimeout(z,0))}}}
@@ -12582,6 +12584,39 @@ const AUTOSMP={K:[['blood','Blood test','Vacutainer Tube / Butterfly / Needle','
 
 {const n=['P.Summary and Due List: the whole table fits the screen again - no side scrolling; long names and test lists go to the next line; every cell has a dark border like a printed statement; the grand total is never cut'];const e=CHANGELOG.find(x=>x.v==='2.26.2');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.2',d:'2026-12-14',n})}
 {const n=['Themes: the company logo at the top left is no longer cut or framed with the theme colour - it shows as it is in every theme'];const e=CHANGELOG.find(x=>x.v==='2.26.3');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.3',d:'2026-12-14',n})}
+/* ===================== v2.26.4 — New Bill: needle / container charges shown under the test list as "Logistic Items" ===================== */
+document.head.insertAdjacentHTML('beforeend',`<style id="v2264_css">#bf_logi{margin-top:6px;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden}#bf_logi table{width:100%;border-collapse:collapse;font-size:13px}#bf_logi th{background:#f1f5f9;text-align:left;padding:5px 10px;font-size:12px;border-bottom:1px solid #cbd5e1}#bf_logi td{padding:5px 10px;border-bottom:1px solid #eef2f7}#bf_logi .r{text-align:right}#bf_logi .c{text-align:center;width:50px}</style>`);
+const LOGI={ids(){const s=new Set();try{AUTOSMP.K.forEach(([k])=>{const c=AUTOSMP.cfg()[k];if(c.testId)s.add(c.testId);s.add('t_auto_'+k)})}catch(e){}return s},
+  is(i){if(!i)return false;if(i.auto)return true;if(this.ids().has(i.testId))return true;const t=DB.get('tests',i.testId);return !!(t&&t.noReport&&/vacut|butterfly|syringe|needle|urine\s*(pot|container|cup)|container/i.test(t.name))},
+  order(st){const a=st.items.filter(i=>!this.is(i)),b=st.items.filter(i=>this.is(i));if(b.length&&st.items.findIndex(i=>this.is(i))<a.length){st.items.splice(0,st.items.length,...a,...b)}},
+  draw(){const st=BillForm.st,tb=$('#bf_items');if(!st||!tb)return;const wrap=tb.closest('.twrap')||tb.closest('table').parentElement;let box=$('#bf_logi');
+    const L=st.items.map((i,n)=>({i,n})).filter(x=>this.is(x.i));
+    [...tb.querySelectorAll('tr')].forEach(tr=>{const b=tr.querySelector('[data-rm]');if(b&&this.is(st.items[+b.dataset.rm]))tr.remove()});
+    let k=0;[...tb.querySelectorAll('tr')].forEach(tr=>{if(tr.querySelector('[data-rm]')){k++;tr.firstElementChild.textContent=k}});
+    if(!tb.querySelector('tr'))tb.innerHTML='<tr><td colspan="6" class="empty">No test added yet - search above or click a chip below</td></tr>';
+    const cnt=$('#bf_cnt');if(cnt)cnt.textContent=k?k+' tests':'';
+    if(!L.length){if(box)box.remove();return}
+    if(!box){wrap.insertAdjacentHTML('afterend','<div id="bf_logi"></div>');box=$('#bf_logi')}
+    box.innerHTML=`<table><thead><tr><th>Logistic Items</th><th class="r" style="width:60px">Qty</th><th class="r" style="width:110px">Rate</th><th class="c">Action</th></tr></thead><tbody>${L.map(({i,n})=>`<tr><td>${esc(i.name)}</td><td class="r">1</td><td class="r">${money(i.price)}</td><td class="c"><button class="ib d" data-lrm="${n}" title="Remove">✕</button></td></tr>`).join('')}</tbody></table>`;
+    $$('[data-lrm]',box).forEach(b=>b.onclick=()=>{st.items.splice(+b.dataset.lrm,1);BillForm.drawItems();BillForm.calc()})}};
+{const _d=BillForm.drawItems;BillForm.drawItems=function(){const st=this.st;if(st&&Array.isArray(st.items)){try{AUTOSMP.sync(st)}catch(e){}try{LOGI.order(st)}catch(e){}}const r=_d.apply(this,arguments);try{LOGI.draw()}catch(e){console.warn('logi',e)}return r}}
+{const n=['New Bill: the needle / vacutainer and urine container charges now sit below the test list in their own "Logistic Items" table (like the old software); their amount is still added to the bill total'];const e=CHANGELOG.find(x=>x.v==='2.26.4');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.4',d:'2026-12-14',n})}
+
+/* ===================== v2.26.5 — old software data: empty reports are not printed, logistic items fixed ===================== */
+const hasRes=r=>!!r&&(((r.rows||[]).some(x=>!x.g&&String(x.v??'').trim()!==''))||String(r.text||'').replace(/<[^>]*>/g,'').trim()!==''||(r.imgs&&r.imgs.length)||String(r.comment||'').trim()!=='');
+{const _c=canPrintResult;canPrintResult=function(r){if(r&&r.oldEmpty&&!hasRes(r))return false;if(r&&r.src==='MEDISpa'&&!hasRes(r))return false;return _c.apply(this,arguments)}}
+/* one time: repair data that came from an earlier import */
+const MSFIX={run(){try{if(!Auth.user||S().msFix1)return;const R=DB.all('results').filter(r=>r.src==='MEDISpa');if(!R.length&&!DB.all('bills').some(b=>b.src==='MEDISpa'))return;let n=0;
+    const dep=(DB.all('departments').find(d=>/service|charge/i.test(d.name))||{}).id||'dep_svc';const mk=nm=>{const id='ms_lg_'+MSI.n(nm).replace(/[^a-z0-9]/g,'').slice(0,40);if(!DB.get('tests',id))DB.put('tests',{id,code:('LG'+nm.replace(/[^A-Za-z]/g,'').slice(0,4)).toUpperCase(),name:nm,deptId:dep,price:0,sample:'',params:[],tpl:'',active:false,noReport:true,noComm:true,cons:[],src:'MEDISpa'});return DB.get('tests',id)};
+    DB.all('bills').forEach(b=>{if(!(b.items||[]).some(i=>/^ms_t\\?N$|^ms_t$|^ms_tnull$|^ms_tundefined$/.test(String(i.testId))))return;const items=b.items.map(i=>{if(!/^ms_t\\?N$|^ms_t$|^ms_tnull$|^ms_tundefined$/.test(String(i.testId)))return i;const t=mk(String(i.name||'Logistic item').trim());return {...i,testId:t.id,code:t.code,deptId:t.deptId}});DB.put('bills',{...b,items});n++});
+    DB.all('results').forEach(r=>{if(/^ms_t\\?N$|^ms_t$|^ms_tnull$|^ms_tundefined$/.test(String(r.testId))||String(r.testId).startsWith('ms_lg_')){DB.del('results',r.id);n++;return}if(r.src==='MEDISpa'&&!r.oldEmpty&&!hasRes(r)){DB.put('results',{...r,oldEmpty:true});n++}});
+    setSet({msFix1:Date.now()});if(n)log('Old software data repaired',n+' records');}catch(e){console.warn('msfix',e)}}};
+setTimeout(()=>MSFIX.run(),4000);setInterval(()=>MSFIX.run(),60000);
+{const n=['Old software (MEDISpa) data: a test that has no result in the old software\'s backup (it was written by hand or outside the software, for example many X-Ray, USG and ECG reports) is no longer printed as an empty page; the report prints only the tests that have results',
+ 'Old software logistic items (Vacutainer, needle, urine pot) come as logistic charges, not as reports, and each keeps its own name; data imported before is repaired by itself once',
+ 'Old software import also brings each test\'s specimen (Blood, Urine …), so the vacutainer / urine container is added correctly on new bills'];
+ const e=CHANGELOG.find(x=>x.v==='2.26.5');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.5',d:'2026-12-14',n})}
+
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 
 </script>
