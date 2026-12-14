@@ -1,5 +1,5 @@
 {
-  "version": "2.22.0",
+  "version": "2.22.1",
   "date": "2026-12-13",
-  "notes": "New Bill: field names in front of the boxes"
+  "notes": "Print bottom line fits every paper size"
 }
