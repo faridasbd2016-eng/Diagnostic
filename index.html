@@ -730,7 +730,7 @@ function dataTable(el,o){const pg=o.page||50;const st={q:o.key?(_tq[o.key]||''):
   more.onclick=e=>{const b=e.target.closest('[data-pg]');if(!b||b.disabled)return;st.p=+b.dataset.pg;go()};
   more.onchange=e=>{if(!e.target.classList.contains('pgn'))return;st.n=num(e.target.value)||pg;if(o.key)_tq['#n_'+o.key]=st.n;st.p=0;go()};
   el.onclick=e=>{const b=e.target.closest('[data-act]');if(b&&el.contains(b)&&o.on&&o.on[b.dataset.act]){e.preventDefault();o.on[b.dataset.act](b.dataset.id,b)}};
-  draw();return {draw}}
+  draw();const _api={draw,st,el,cols:o.cols.length};try{const R=window.DT_REG||(window.DT_REG=[]);if(R.length>60)for(let i=R.length-1;i>=0;i--)if(!R[i].el.isConnected)R.splice(i,1);R.push(_api)}catch(e){}return _api}
 const footRow=(cols,vals)=>`<tr>${cols.map((c,i)=>`<td class="${c.cls||''}">${vals[i]??''}</td>`).join('')}</tr>`;
 function tabsHtml(cur,list){return `<div class="tabs">${list.map(([k,t])=>`<a data-tab="${k}" class="${k===cur?'on':''}">${t}</a>`).join('')}</div>`}
 function wireTabs(el,obj){$$('[data-tab]',el).forEach(a=>a.onclick=()=>{obj.tab=a.dataset.tab;App.render()})}
@@ -6302,7 +6302,7 @@ const cloudWire=root=>{const pv=$('#cl_pv',root);if(!pv)return;const lab=()=>{co
 
 /* ---------- PWA for GitHub Pages / any https hosting (ignored on file://) ---------- */
 if(/^https?:$/.test(location.protocol)){document.head.insertAdjacentHTML('beforeend','<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f766e"><link rel="apple-touch-icon" href="apple-touch-icon.png">');
-  if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+  if('serviceWorker' in navigator&&!(/^\/diagnostic(\/|$)/i.test(location.pathname)&&!/github\.io$/i.test(location.hostname)))window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
 CHANGELOG.unshift({v:'1.3.5',d:'2026-11-22',n:['Cloud Sync: choose Google Apps Script (Google Sheet) OR Supabase (PostgreSQL) - setup guide and ready SQL / Apps Script code in Backup and Cloud','Supabase: data table is locked with Row Level Security, every call checks the Secret Key; the online report portal also works with Supabase','GitHub Pages package: index.html, version.json, manifest, service worker and icons - open the software from a link, install it like an app on mobile / desktop, works offline','Update notice works by itself on GitHub Pages: when version.json shows a newer version, "Update now" loads it']});
 APP.ver=CHANGELOG[0].v;
 /* ============ Online report: download only after full payment ============ */
@@ -11860,7 +11860,7 @@ new MutationObserver(()=>{const a=document.getElementById('dv_pr');if(a&&!docume
      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${fld('Free space from top (mm)',`<input type="number" id="pp_t" min="0" max="150" value="${c.t}">`)}${fld('From bottom (mm)',`<input type="number" id="pp_b" min="0" max="150" value="${c.b}">`)}${fld('Left (mm)',`<input type="number" id="pp_s" min="0" max="60" value="${c.side}">`)}${fld('Right (mm)',`<input type="number" id="pp_r" min="0" max="60" value="${c.r}">`)}</div>
      <div class="muted" style="font-size:12px">The red box shows where the report is written. Keep it below the pad's header and above its footer.</div>
      <div class="row" style="margin-top:8px"><button class="btn btn-a" id="pp_sv">💾 Save pad settings</button></div></div></div></div>`);
-  let src=Media.get('pdfpad_src')||cur||'';const box=()=>{const bx=$('#pp_box',el);const W=(bx.parentElement&&bx.parentElement.clientWidth)||210;const k=W/210;const t=num($('#pp_t',el).value),b=num($('#pp_b',el).value),s=num($('#pp_s',el).value),r=num($('#pp_r',el).value);Object.assign(bx.style,{top:t*k+'px',bottom:b*k+'px',left:s*k+'px',right:r*k+'px'})};box();setTimeout(box,200);['pp_t','pp_b','pp_s','pp_r'].forEach(i=>$('#'+i,el).oninput=box);
+  let src=Media.get('pdfpad_src')||cur||'';const box=()=>{const bx=$('#pp_box',el);if(!bx||!bx.isConnected)return;const W=(bx.parentElement&&bx.parentElement.clientWidth)||210;const k=W/210;const t=num($('#pp_t',el).value),b=num($('#pp_b',el).value),s=num($('#pp_s',el).value),r=num($('#pp_r',el).value);Object.assign(bx.style,{top:t*k+'px',bottom:b*k+'px',left:s*k+'px',right:r*k+'px'})};box();setTimeout(box,200);['pp_t','pp_b','pp_s','pp_r'].forEach(i=>$('#'+i,el).oninput=box);
   const make=async deg=>{const c0=DB.get('settings','main')||DEF_SET;DB.put('settings',{...c0,id:'main',pdfPadDeg:deg});const im=await PDFPAD.load(src);const cv=PDFPAD.draw(im,deg,1654);const d=cv.toDataURL('image/jpeg',0.85);Media.set('pdfpad',d);$('#pp_pv',el).querySelector('img')?$('#pp_pv',el).querySelector('img').src=d:App.render();return d};
   $('#pp_up',el).onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!/^image\//.test(f.type))return toast('Please upload a picture (JPG / PNG). A PDF scan can be saved as a picture first.','err');
     const fr=new FileReader();fr.onload=async()=>{try{const im=await PDFPAD.load(fr.result);const cv=document.createElement('canvas');const W=Math.min(2000,im.naturalWidth),H=Math.round(im.naturalHeight*W/im.naturalWidth);cv.width=W;cv.height=H;cv.getContext('2d').drawImage(im,0,0,W,H);src=cv.toDataURL('image/jpeg',0.88);Media.set('pdfpad_src',src);
@@ -12651,6 +12651,150 @@ const PSTAMP=()=>{try{const u=Auth.user;const who=u?(u.name||u.username)+(ROLES[
 /* turn the line on once on every computer (it can still be turned off in Settings → Print & Pad) */
 setTimeout(()=>{try{if(Auth.user&&!S().stampOn1){setSet({printStamp:true,stampOn1:1})}}catch(e){}},5000);
 {const n=['Every print and every PDF (reports, invoices, money receipts, statements, prescriptions …) now has the bottom line "Printed by … · date and time · Powered by AMAZ ERP Solution" - also report PDFs made on the pad, blank or with letterhead; no page number'];const e=CHANGELOG.find(x=>x.v==='2.26.7');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.26.7',d:'2026-12-14',n})}
+
+/* ===================== v2.27.0 — Diagnostic and Pharmacy with separate accounts (same owner, one software) ===================== */
+Object.assign(DEF_SET,{phSep:false});
+const UNIT={key:'amazdiag_unit',scope:0,pend:null,
+  on(){try{return S().phSep===true&&hasMod('pharm')&&hasMod('diag')}catch(e){return false}},
+  canPick(){const r=(Auth.user||{}).role;return ['admin','manager','accounts','md'].includes(r)},
+  view(){if(!this.on()||!Auth.user)return 'all';const r=Auth.user.role;if(r==='pharmacy')return 'ph';try{const P=Panel.cur();if(P&&P.k==='pharmacy')return 'ph'}catch(e){}
+    if(!this.canPick())return 'diag';let v='all';try{v=localStorage.getItem(this.key)||'all'}catch(e){}return ['all','diag','ph'].includes(v)?v:'all'},
+  set(v){try{localStorage.setItem(this.key,v)}catch(e){}App.render()},
+  name(v){return v==='ph'?'Pharmacy':v==='diag'?'Diagnostic':'All (Diagnostic + Pharmacy)'},
+  ofAcc(id){const a=id&&DB.get('accounts',id);return a&&a.unit==='ph'?'ph':'diag'},
+  ofTxn(t){if(!t)return 'diag';if(t.unit)return t.unit;if(/^ph(s|p|pp|pr|r|sp)_/.test(String(t.id)))return 'ph';if(t.accId&&this.ofAcc(t.accId)==='ph')return 'ph';const h=DB.get('heads',t.headId);if(h&&/^pharmacy/i.test(String(h.name)))return 'ph';return 'diag'},
+  ofEntry(e){if(e.c==='txns')return this.ofTxn(DB.get('txns',e.id));if(e.c==='acTransfers'||e.contra)return this.ofAcc(e.accId);if(e.c==='loantx'){const l=DB.get('loantx',e.id);return (l&&l.unit)||'diag'}return 'diag'},
+  phCash(){if(!this.on())return null;try{if(!DB.get('accounts','acc_Cash'))acSeed()}catch(e){}let a=DB.get('accounts','acc_ph_Cash');if(!a||a._d)a=DB.put('accounts',{id:'acc_ph_Cash',name:'Pharmacy Cash',type:'cash',mode:'Cash',def:false,active:true,openingBalance:0,bankName:'',accountNo:'',branch:'',note:'Pharmacy cash drawer',unit:'ph',ts:Date.now()});return a}};
+/* the lists used by the money pages show only the chosen unit */
+const UNIT_SCR=['acc','cashbank','books','balance','summary','monthly','recon'];
+{const _a=DB.all.bind(DB);DB.all=function(c){const L=_a(c);if(!UNIT.scope&&!(UNIT_SCR.includes(App.cur)&&UNIT.on()))return L;const v=UNIT.view();if(v==='all')return L;
+  if(c==='payments'||c==='commPays'||c==='conPays'||c==='supPays'||c==='bills'||c==='appointments')return v==='ph'?[]:L;
+  if(c==='txns')return L.filter(t=>UNIT.ofTxn(t)===v);if(c==='loantx')return L.filter(t=>(t.unit||'diag')===v);
+  if(c==='accounts')return L.filter(a=>(a.unit==='ph'?'ph':'diag')===v);return L}}
+const unitWrap=f=>function(){UNIT.scope++;try{return f.apply(this,arguments)}finally{UNIT.scope--}};
+{const _m=moneyEntries;moneyEntries=function(){UNIT.scope++;try{const E=_m.apply(this,arguments);const v=UNIT.view();return v==='all'?E:E.filter(e=>UNIT.ofEntry(e)===v)}finally{UNIT.scope--}}}
+try{bookCalc=unitWrap(bookCalc)}catch(e){}try{sumCalc=unitWrap(sumCalc)}catch(e){}try{acAll=unitWrap(acAll)}catch(e){}
+{const _cb=cashBook;cashBook=function(from,to,mode){const r=_cb.apply(this,arguments);if(UNIT.view()!=='ph'||(mode&&mode!=='Cash'))return r;const oc=num(S().openingCash);if(!oc)return r;
+  return {...r,open:r2(r.open-oc),close:r2(r.close-oc),rows:r.rows.map(x=>({...x,bal:r2(x.bal-oc)}))}}}
+/* pharmacy cash goes to "Pharmacy Cash" */
+{const _o=acOf;acOf=function(e){if(UNIT.on()&&e&&!e.accId&&e.c==='txns'&&(e.mode||'Cash')==='Cash'&&UNIT.ofTxn(DB.get('txns',e.id))==='ph'){UNIT.phCash();return 'acc_ph_Cash'}return _o.apply(this,arguments)}}
+/* pharmacy money (sales, purchases, returns, supplier payments) is written with ids ph…_ */
+/* a new income / expense keeps its unit */
+{const _put=DB.put.bind(DB);DB.put=function(c,r,...x){if(c==='txns'&&r){if(UNIT.pend&&!r.unit)r={...r,unit:UNIT.pend};else if(!r._d&&UNIT.on()&&/^ph(s|p|pp|pr|r|sp)_/.test(String(r.id))){const md=r.mode||'Cash';if(r.unit!=='ph'||(!r.accId&&md==='Cash')){if(md==='Cash'&&!r.accId)UNIT.phCash();r={...r,unit:'ph',accId:r.accId||(md==='Cash'?'acc_ph_Cash':'')}}}}return _put(c,r,...x)}}
+{const _o=TxForm.open;TxForm.open=function(id,type){_o.call(this,id,type);try{if(!UNIT.on())return;const m=Modal.top();const t=id?DB.get('txns',id):null;const v=UNIT.view();const cur=t?UNIT.ofTxn(t):(v==='all'?'diag':v);const lock=Auth.user.role==='pharmacy'||!UNIT.canPick();
+   const g=m.querySelector('.g2');g.insertAdjacentHTML('afterbegin',fld('Unit (whose money?)',`<select id="tx_u"${lock?' disabled':''}><option value="diag"${cur==='diag'?' selected':''}>🧪 Diagnostic</option><option value="ph"${cur==='ph'?' selected':''}>💊 Pharmacy</option></select>`,'call'));
+   const fitAcc=()=>{const u=$('#tx_u',m).value;const ac=$('#tx_ac',m);if(!ac||$('#tx_m',m).value!=='Cash')return;if(u==='ph'){UNIT.phCash();if(typeof acTxFill==='function'){acTxFill(m,'acc_ph_Cash')}if([...ac.options].some(o=>o.value==='acc_ph_Cash'))ac.value='acc_ph_Cash'}else if([...ac.options].some(o=>o.value==='acc_Cash'))ac.value='acc_Cash'};
+   $('#tx_u',m).onchange=fitAcc;if(!id)setTimeout(fitAcc,0);
+   $('#tx_ok',m).addEventListener('click',()=>{UNIT.pend=$('#tx_u',m).value;setTimeout(()=>{UNIT.pend=null},0)},true);
+   if(id&&t){$('#tx_ok',m).addEventListener('click',()=>{setTimeout(()=>{const n=DB.get('txns',id);const u=$('#tx_u',m)?$('#tx_u',m).value:cur;if(n&&n.unit!==u)DB.put('txns',{...n,unit:u})},0)})}}catch(e){console.warn(e)}}}
+/* pharmacy staff can close their own cash and write pharmacy expenses */
+{const P=PANELS.find(p=>p.k==='pharmacy');if(P&&Array.isArray(P.mods)){const base=P.mods.slice();setInterval(()=>{const want=UNIT.on()?base.concat(['shift','acc']):base;if(P.mods.join()!==want.join())P.mods=want},2000)}}
+{const _c=can;can=function(k){if((k==='acc'||k==='shift')&&Auth.user&&Auth.user.role==='pharmacy'&&UNIT.on())return true;return _c.apply(this,arguments)}}
+/* the unit switch on the money pages */
+document.head.insertAdjacentHTML('beforeend',`<style id="v2270_css">.unitbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;padding:6px 10px;border:1px solid #e2e8f0;border-radius:10px;background:#fff}.unitbar b{font-size:12.5px;color:#475569}.unitbar a{padding:4px 12px;border-radius:16px;border:1px solid #cbd5e1;font-size:12.5px;font-weight:700;cursor:pointer;color:#334155;background:#f8fafc}.unitbar a.on{background:var(--acc,#0d9488);border-color:var(--acc,#0d9488);color:#fff}.unitbar span{font-size:12px;color:#64748b}.unitbar.ph{border-color:#d8b4fe;background:#faf5ff}</style>`);
+{const _r=App.render;App.render=function(){const x=_r.apply(this,arguments);try{if(UNIT.on()&&UNIT_SCR.includes(App.cur)){const main=$('#main');if(main&&!main.querySelector('.unitbar')){const v=UNIT.view();
+   const html=UNIT.canPick()?`<div class="unitbar${v==='ph'?' ph':''}"><b>Accounts of:</b>${[['all','All'],['diag','🧪 Diagnostic'],['ph','💊 Pharmacy']].map(([k,t])=>`<a data-unit="${k}" class="${v===k?'on':''}">${t}</a>`).join('')}<span>${v==='all'?'Both together - the owner\'s full view':v==='ph'?'Only the pharmacy\'s money, cash and profit':'Only the diagnostic\'s money, cash and profit'}</span></div>`:`<div class="unitbar${v==='ph'?' ph':''}"><b>Accounts of:</b> <a class="on">${v==='ph'?'💊 Pharmacy':'🧪 Diagnostic'}</a></div>`;
+   main.insertAdjacentHTML('afterbegin',html);$$('[data-unit]',main).forEach(a=>a.onclick=()=>UNIT.set(a.dataset.unit))}}}catch(e){console.warn(e)}return x}}
+/* print titles say which unit */
+{const _g=Print.go;Print.go=function(body,o={},...r){try{if(UNIT.on()&&UNIT_SCR.includes(App.cur)&&UNIT.view()!=='all'&&typeof body==='string'){const t=UNIT.view()==='ph'?'Pharmacy':'Diagnostic';body=body.replace(/(<div class="(?:sh-tt|ttl)"[^>]*>\s*<(?:b|span)[^>]*>)/,`$1${t} - `)}}catch(e){}return _g.call(this,body,o,...r)}}
+/* Settings → Pharmacy: together or separate */
+{const _s=SCREENS.settings.render;SCREENS.settings.render=function(el,p){_s.call(this,el,p);try{const pc=$('#phs_card',el);if(!pc||$('#ups_card',el))return;const both=hasMod('pharm')&&hasMod('diag');const on=S().phSep===true;
+   pc.insertAdjacentHTML('afterend',`<div class="card" id="ups_card"><div class="ch">🧾 Pharmacy accounts</div>${both?`
+     <div class="row" style="gap:12px;align-items:flex-end;flex-wrap:wrap">${fld('Diagnostic and Pharmacy money',`<select id="ups_sel" style="min-width:330px"><option value="0"${on?'':' selected'}>Together - one cash, one Day Book, one profit</option><option value="1"${on?' selected':''}>Separate - each has its own cash, books and profit</option></select>`)}</div>
+     <div class="muted" style="font-size:12.5px;margin-top:8px;line-height:1.6">Separate: pharmacy sales, purchases, returns and supplier payments go to a new <b>Pharmacy Cash</b>; every income / expense asks "Diagnostic or Pharmacy"; Accounts, Cash & Bank, Accounts Books, Balance Statement and Year-End Summary get a switch <b>All / Diagnostic / Pharmacy</b>; pharmacy staff see only the pharmacy's money and can close their own cash. Old entries are not changed - pharmacy entries are found by themselves. Turning it back to Together joins everything again.</div>`
+     :`<div class="muted" style="font-size:12.5px">Needs both modules (Diagnostic and Pharmacy) in the license.</div>`}</div>`);
+   const sl=$('#ups_sel',el);if(sl)sl.onchange=async e=>{const v=e.target.value==='1';if(v&&!(await ask('Keep the pharmacy\'s money separate from the diagnostic?\n\nA "Pharmacy Cash" account is made and the money pages get an All / Diagnostic / Pharmacy switch.')))return e.target.value='0';
+     setSet({phSep:v});if(v)UNIT.phCash();log('Pharmacy accounts',v?'Separate':'Together');toast(v?'Pharmacy accounts are separate now':'Pharmacy accounts are together now')}}catch(e){console.warn(e)}}}
+{const n=['Diagnostic + Pharmacy with separate accounts (Settings → Pharmacy → "Pharmacy accounts: Separate"): the pharmacy gets its own Pharmacy Cash; pharmacy sales, purchases, returns and supplier payments go there by themselves; every income / expense asks Diagnostic or Pharmacy',
+ 'Accounts, Cash & Bank, Accounts Books (Day Book, P&L, Trial Balance, Balance Sheet), Balance Statement and Year-End Summary: switch "All / Diagnostic / Pharmacy" for the owner; prints say which unit',
+ 'Pharmacy staff (Pharmacy panel) see only the pharmacy\'s money, can enter pharmacy expenses and close their own cash; diagnostic staff never see pharmacy money',
+ 'The four kinds of client: Diagnostic only, Diagnostic + Pharmacy together, Diagnostic + Pharmacy separate, Pharmacy only (license with only Pharmacy)'];
+ const e=CHANGELOG.find(x=>x.v==='2.27.0');if(e)e.n.push(...n);else CHANGELOG.unshift({v:'2.27.0',d:'2026-12-15',n})}
+
+/* ===== v2.27.1 — smooth sync: the screen never freezes or jumps while syncing ===== */
+(function(){
+/* 1) Big saves are written to the disk in small parts, so the screen keeps working */
+const CHUNK=300;
+DB._step=function(){this._ft=null;
+  if(this.mode!=='idb'||!Store.db||this.pend.size<=CHUNK)return this.flush();
+  /* about 12 ms of work, then a break for the screen; parts are queued in order, meta goes with the last part (flush) */
+  let tx;try{tx=Store.db.transaction('recs','readwrite')}catch(e){return this.flush()}
+  const st=tx.objectStore('recs'),keys=[],t0=performance.now();
+  for(const k of this.pend){keys.push(k);const p=k.indexOf('|'),c=this.d[k.slice(0,p)],v=c&&c[k.slice(p+1)];if(v)st.put(v,k);if(keys.length>=3000||(keys.length%40===0&&performance.now()-t0>12))break}
+  keys.forEach(k=>this.pend.delete(k));
+  const back=e=>{console.error(e);keys.forEach(k=>this.pend.add(k));this.sched()};tx.onerror=()=>back(tx.error);tx.onabort=()=>back(tx.error||new Error('aborted'));
+  this._ft=setTimeout(()=>this._step(),0)};
+DB.sched=function(){if(this._ft)return;this._ft=setTimeout(()=>this._step(),200)};
+
+/* 2) Data from the server is applied in small parts, with breaks for the screen */
+const brk=()=>new Promise(r=>setTimeout(r,0));
+Sync.pull=async function(){let since=num(DB.meta.lastPull),more=true,guard=0;const changed=new Set();
+  while(more&&guard++<200){const j=await this.call({action:'pull',since});let n=0,t0=performance.now();
+    for(const row of j.rows||[]){
+      if(++n%200===0&&performance.now()-t0>25){DB.ver++;await brk();t0=performance.now()}
+      const loc=DB.d[row.c];if(!loc)continue;const cur=loc[row.id];
+      if(cur&&num(cur._u)>=num(row.u)){try{if(num(cur._u)>num(row.u)&&!row.d&&!cur._d&&window.cfNote)cfNote(row.c,row.id,JSON.parse(row.j),cur,'local',row.dev)}catch(e){}continue}
+      try{if(cur&&!cur._d&&DB.dirty.has(row.c+'|'+row.id)&&window.cfNote)cfNote(row.c,row.id,cur,row.d?null:JSON.parse(row.j),'remote',row.dev)}catch(e){}
+      let rec;if(row.d)rec={id:row.id,_d:1};else{try{rec=JSON.parse(row.j)}catch(e){continue}}
+      rec.id=row.id;rec._u=num(row.u);loc[row.id]=rec;if(rec._u>DB._last)DB._last=rec._u;
+      DB.pend.add(row.c+'|'+row.id);DB.dirty.delete(row.c+'|'+row.id);changed.add(row.c)}
+    since=num(j.last)||since;more=!!j.more;if(changed.size)DB.ver++;DB.sched();if(more)await brk()}
+  DB.meta.lastPull=since;if(changed.size)DB.ver++;DB.sched();if(changed.size)App.onRemote(changed)};
+
+/* 3) The page is redrawn only when the user is not working on it */
+const UA={t:0};const act=()=>{UA.t=Date.now()};
+['keydown','mousedown','pointerdown','wheel','touchstart','input','scroll'].forEach(ev=>document.addEventListener(ev,act,{capture:true,passive:true}));
+let mm=0;document.addEventListener('mousemove',()=>{const t=Date.now();if(t-mm>250){mm=t;UA.t=t}},{capture:true,passive:true});
+const IDLE=4000,GAP=8000;
+const quiet=()=>Date.now()-UA.t>=IDLE&&!document.querySelector('.pick')&&!(window.getSelection&&String(getSelection()).trim())&&!document.hidden;
+const noUI=new Set(['audit','devices','logins']);
+const _or=App.onRemote.bind(App);
+App.onRemote=function(ch){if(!Auth.user||!$('#main'))return _or(ch);
+  const rel=new Set([...ch].filter(c=>!noUI.has(c)||(this.cur==='log'&&c==='audit')||(/login/i.test(this.cur||'')&&c==='logins')));
+  try{updateBadges()}catch(e){}
+  if(!rel.size)return;
+  /* menu, logo and own user change at once (cheap, does not touch the page) */
+  if(rel.has('settings')||rel.has('users')){try{const u=DB.get('users',Auth.user.id);if(u)Auth.user=u;drawBrand()}catch(e){}}
+  const wait=Math.max(0,GAP-(Date.now()-(this._lastSoft||0)));
+  if(!quiet()||wait>0){this._rq=new Set([...(this._rq||[]),...rel]);this.pending=true;this.showPending();clearTimeout(this._rt);this._rt=setTimeout(()=>this._retry(),Math.max(1500,wait));return}
+  if(this._rq){rel.forEach(c=>this._rq.add(c));const q=this._rq;this._rq=null;return _or(q)}
+  return _or(rel)};
+App._retry=function(){const q=this._rq;if(!q||!q.size||!Auth.user)return;
+  const wait=Math.max(0,GAP-(Date.now()-(this._lastSoft||0)));
+  if(!quiet()||wait>0){clearTimeout(this._rt);this._rt=setTimeout(()=>this._retry(),Math.max(1500,wait));return}
+  this._rq=null;_or(q)};
+
+/* 4) A redraw keeps the user's place: scroll, table page, rows per page and search */
+window.DT_REG=window.DT_REG||[];
+const tables=m=>DT_REG.filter(x=>x.el&&x.el.isConnected&&m.contains(x.el)).sort((a,b)=>a.el.compareDocumentPosition(b.el)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
+const scrollers=m=>[...m.querySelectorAll('div,section,tbody')].filter(e=>e.scrollTop>0||e.scrollLeft>0);
+const _soft=App.soft.bind(App);
+App.soft=function(){const m=$('#main');if(!m||this.cur==='bill')return _soft();
+  this._lastSoft=Date.now();
+  const all=[...m.querySelectorAll('div,section,tbody')];const sc=scrollers(m).map(e=>({i:all.indexOf(e),cls:e.className,t:e.scrollTop,l:e.scrollLeft}));
+  const dt=tables(m).map(x=>({q:x.st.q,p:x.st.p,n:x.st.n,cols:x.cols}));
+  const wy=window.scrollY,mt=m.scrollTop,cur=this.cur;
+  DT_REG.length=0;_soft();
+  if(this.cur!==cur)return;
+  try{const nt=tables(m);dt.forEach((s,i)=>{const x=nt[i];if(!x||x.cols!==s.cols)return;if(x.st.q===s.q&&x.st.p===s.p&&x.st.n===s.n)return;
+      x.st.q=s.q;x.st.p=s.p;x.st.n=s.n;const si=x.el.querySelector('.tsearch');if(si)si.value=s.q;x.draw()})}catch(e){console.warn(e)}
+  try{const al=[...m.querySelectorAll('div,section,tbody')];sc.forEach(s=>{const e=al[s.i];if(e&&e.className===s.cls){e.scrollTop=s.t;e.scrollLeft=s.l}})}catch(e){}
+  m.scrollTop=mt;if(Math.abs(window.scrollY-wy)>1)window.scrollTo(0,wy)};
+{const _r=App.render.bind(App);App.render=function(...a){DT_REG.length=0;return _r(...a)}}
+
+/* 5) The sync label does not change width or blink for quick syncs */
+{const _set=Sync.set.bind(Sync);let tm=null;
+  Sync.set=function(st,msg){clearTimeout(tm);if(st==='sync'){this.state='sync';tm=setTimeout(()=>{if(this.state==='sync')_set('sync',msg)},1500);return}return _set(st,msg)}}
+document.head.insertAdjacentHTML('beforeend','<style>#syncSt{min-width:118px;justify-content:flex-start}#syncSt span{display:inline-block;min-width:96px}</style>');
+})();
+CHANGELOG.unshift({v:'2.27.1',d:'2026-12-15',n:[
+ 'Sync no longer freezes the software: large data from the server is saved and applied in small parts, so typing and clicking keep working during sync',
+ 'No more screen jumps while syncing: new data from other computers is shown only when you stop working for a few seconds (or tap "New data - Refresh"), at most once every 8 seconds',
+ 'After a refresh the page keeps its place — scroll position, table page number, rows per page and search text stay the same',
+ 'Activity-log entries from other computers no longer redraw the page you are working on',
+ 'The sync label in the top bar no longer blinks or changes width for quick syncs',
+ 'Local Server: the browser no longer asks for the app-install files (sw.js) that the local server does not have'
+]});
 
 CHANGELOG.sort((a,b)=>verCmp(b.v,a.v));APP.ver=CHANGELOG[0].v;
 

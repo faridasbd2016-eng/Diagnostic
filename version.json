@@ -1,5 +1,5 @@
 {
-  "version": "2.26.7",
-  "date": "2.26.72-14",
-  "notes": "Powered by line on every print and PDF"
+  "version": "2.27.1",
+  "date": "2026-12-15",
+  "notes": "Smooth sync: no freeze, no screen jump; page keeps its place after refresh"
 }
