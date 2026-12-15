@@ -1,5 +1,5 @@
 {
-  "version": "2.27.1",
+  "version": "2.28.1",
   "date": "2026-12-15",
-  "notes": "Smooth sync: no freeze, no screen jump; page keeps its place after refresh"
+  "notes": "Online clients: license can be locked to the client database (Cloud ID)"
 }
