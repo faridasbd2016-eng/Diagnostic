@@ -1,5 +1,5 @@
 {
-  "version": "2.35.7",
+  "version": "2.35.9",
   "date": "2026-12-20",
-  "notes": "Chamber doctors only in Doctor Serial, visit type in Daily or Weekly serial, auto logout choices"
+  "notes": "Login pages in English, Works Offline billboard on the left"
 }
