@@ -1,5 +1,5 @@
 {
-  "version": "2.36.3",
+  "version": "2.36.5",
   "date": "2026-12-20",
-  "notes": "Mobile number after Patient ID on test reports"
+  "notes": "Online Report on the centre's scanned pad, Download PDF"
 }
