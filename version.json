@@ -1,5 +1,5 @@
 {
-  "version": "2.35.6",
+  "version": "2.35.7",
   "date": "2026-12-20",
-  "notes": "Doctor leave and off days for Doctor Serial and online booking"
+  "notes": "Chamber doctors only in Doctor Serial, visit type in Daily or Weekly serial, auto logout choices"
 }
