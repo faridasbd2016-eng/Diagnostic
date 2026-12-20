@@ -1,5 +1,5 @@
 {
-  "version": "2.36.1",
+  "version": "2.36.3",
   "date": "2026-12-20",
-  "notes": "Full check: settings never lost, serial form fixes"
+  "notes": "Mobile number after Patient ID on test reports"
 }
