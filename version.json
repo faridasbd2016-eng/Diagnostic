@@ -1,5 +1,5 @@
 {
-  "version": "2.35.3",
+  "version": "2.35.6",
   "date": "2026-12-20",
-  "notes": "Full check; TV voice tells the next patient to be ready; themes, steady menu, prescription suggestions"
+  "notes": "Doctor leave and off days for Doctor Serial and online booking"
 }
