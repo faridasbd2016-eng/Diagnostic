@@ -1,5 +1,5 @@
 {
-  "version": "2.35.9",
+  "version": "2.36.1",
   "date": "2026-12-20",
-  "notes": "Login pages in English, Works Offline billboard on the left"
+  "notes": "Full check: settings never lost, serial form fixes"
 }
