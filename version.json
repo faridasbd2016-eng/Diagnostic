@@ -1,5 +1,5 @@
 {
-  "version": "2.34.0",
+  "version": "2.34.1",
   "date": "2026-12-20",
-  "notes": "New Bill field order, gender from name, urgent fee switch, any mobile number, machine-report Skip, report departments (USG / X-Ray / Echo / ECG), Department Summary, robust Online Report setup"
+  "notes": "Online Report switch saves at once - QR comes on the invoice"
 }
