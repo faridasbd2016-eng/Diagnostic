@@ -1,5 +1,5 @@
 {
-  "version": "2.36.7",
+  "version": "2.36.8",
   "date": "2026-12-20",
-  "notes": "Old-software import keeps bills already entered"
+  "notes": "Media fills its P.O on the bill"
 }
