@@ -1,5 +1,5 @@
 {
-  "version": "2.36.11",
+  "version": "2.36.13",
   "date": "2026-12-20",
-  "notes": "New Bill field order, Corporate on-off, End of Report line"
+  "notes": "New Bill: 3 lines, boxes in straight columns"
 }
