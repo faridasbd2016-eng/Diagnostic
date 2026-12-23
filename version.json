@@ -1,5 +1,5 @@
 {
-  "version": "2.36.20",
+  "version": "2.36.21",
   "date": "2026-12-20",
-  "notes": "Role access for tabs inside pages and each report"
+  "notes": "Local Server automatic backup shown in the software"
 }
