@@ -1,5 +1,5 @@
 {
-  "version": "2.36.22",
-  "date": "2026-12-20",
-  "notes": "Doctor / Media / P.O business analysis; salary history"
+  "version": "2.36.23",
+  "date": "2026-12-24",
+  "notes": "New Bill: patient fields full width, totals bar beside the test list"
 }
