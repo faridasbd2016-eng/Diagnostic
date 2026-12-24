@@ -1,5 +1,5 @@
 {
-  "version": "2.36.25",
-  "date": "2026-12-24",
-  "notes": "Dashboard test count per department; slimmer Test Wise cards"
+  "version": "2.36.26",
+  "date": "2026-12-25",
+  "notes": "Barcode aligned with the box on lab reports and invoices"
 }
