@@ -1,5 +1,5 @@
 {
-  "version": "2.36.26",
+  "version": "2.36.28",
   "date": "2026-12-25",
-  "notes": "Barcode aligned with the box on lab reports and invoices"
+  "notes": "Doctor Serial shows the selected doctor clearly; Error Log typing fix"
 }
