@@ -1,5 +1,5 @@
 {
-  "version": "2.36.37",
+  "version": "2.36.38",
   "date": "2026-12-26",
-  "notes": "Report Delivery: Deliver only (no print) for reports already printed"
+  "notes": "Lab report: lighter bold for abnormal results; Reported right under Collected"
 }
