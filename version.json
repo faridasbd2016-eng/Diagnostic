@@ -1,5 +1,5 @@
 {
-  "version": "2.36.30",
+  "version": "2.36.31",
   "date": "2026-12-26",
-  "notes": "Light / Dark mode button; soft background colours"
+  "notes": "Proper Dark mode for every theme"
 }
