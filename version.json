@@ -1,5 +1,5 @@
 {
-  "version": "2.36.35",
+  "version": "2.36.36",
   "date": "2026-12-26",
-  "notes": "Assistant: 4 characters to choose, full Bangla/English tip library, live alerts"
+  "notes": "Update fix: the Update now bar no longer returns while the update is still waiting for GitHub"
 }
