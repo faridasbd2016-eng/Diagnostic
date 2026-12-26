@@ -1,5 +1,5 @@
 {
-  "version": "2.36.38",
+  "version": "2.36.39",
   "date": "2026-12-26",
-  "notes": "Lab report: lighter bold for abnormal results; Reported right under Collected"
+  "notes": "Lab Worklist: one-line filter bar that fits any screen, sample collection first"
 }
