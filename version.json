@@ -1,5 +1,5 @@
 {
-  "version": "2.36.36",
+  "version": "2.36.37",
   "date": "2026-12-26",
-  "notes": "Update fix: the Update now bar no longer returns while the update is still waiting for GitHub"
+  "notes": "Report Delivery: Deliver only (no print) for reports already printed"
 }
