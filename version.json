@@ -1,5 +1,5 @@
 {
-  "version": "2.36.51",
+  "version": "2.36.52",
   "date": "2026-12-27",
-  "notes": "Light grey borders on the Payment & Discount Log"
+  "notes": "New computer joining keeps the center settings, gets its own PC code; trial counted per center"
 }
