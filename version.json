@@ -1,5 +1,5 @@
 {
-  "version": "2.36.45",
+  "version": "2.36.47",
   "date": "2026-12-26",
-  "notes": "Apps Script server code works from script.google.com too"
+  "notes": "Reception: Test Setup and Lists; Lab: test parameters; All Menu for everyone; own permission list works in every panel"
 }
