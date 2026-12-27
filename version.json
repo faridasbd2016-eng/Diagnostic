@@ -1,5 +1,5 @@
 {
-  "version": "2.36.42",
+  "version": "2.36.44",
   "date": "2026-12-26",
-  "notes": "Assistant: full settings — size, side, sound, voice, prayer and meal reminders, routine, own reminders"
+  "notes": "Assistant: Admin can set the default for every computer"
 }
