@@ -1,5 +1,5 @@
 {
-  "version": "2.36.52",
+  "version": "2.36.54",
   "date": "2026-12-27",
-  "notes": "New computer joining keeps the center settings, gets its own PC code; trial counted per center"
+  "notes": "Mobile works like an Android app; messages never cover buttons"
 }
