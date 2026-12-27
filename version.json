@@ -1,5 +1,5 @@
 {
-  "version": "2.36.44",
+  "version": "2.36.45",
   "date": "2026-12-26",
-  "notes": "Assistant: Admin can set the default for every computer"
+  "notes": "Apps Script server code works from script.google.com too"
 }
