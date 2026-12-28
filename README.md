@@ -1,6 +1,6 @@
 # AMAZ Diagnostic — Diagnostic Center Management
 
-**Version 2.36.54** (2026-12-15) — works offline after the first online open; Google, Supabase or Local Server sync.
+**Version 2.37.3** (2026-12-28) — works offline after the first online open; Google, Supabase or Local Server sync.
 
 Powered by **AMAZ ERP Solution**
 
@@ -14,24 +14,23 @@ Powered by **AMAZ ERP Solution**
 
 ## Put it on GitHub Pages (one time)
 
-1. Sign in to github.com → **New repository** → name: `amaz-diagnostic` → **Public** → Create.
+1. Sign in to github.com → **New repository** → name: `Diagnostic` → **Public** → Create.
 2. **Add file → Upload files** → drag *all* files of this folder → **Commit changes**.
 3. **Settings → Pages** → Source: **Deploy from a branch** → Branch: `main` / `(root)` → **Save**.
 4. After 1–2 minutes the software opens at
-   `https://faridasbd2016-eng.github.io/Diagnostic-Center/`
-5. Open `version.json` on GitHub (✏ edit) and replace `YOUR-USERNAME` with your GitHub user name.
+   `https://faridasbd2016-eng.github.io/Diagnostic/`
 
 ## Releasing an update
 
 1. Upload the new `index.html` (replace the old one).
 2. Edit `version.json` → set `"version"` to the new number (for example `1.3.6`) and write short `"notes"`.
-3. Every computer shows **"New version v2.36.54 is available"**:
+3. Every computer shows **"New version v2.37.3 is available"**:
    * opened from the GitHub link → **Update now** loads it at once;
    * opened as a file on the PC → **Download** opens the link in `"url"`.
 
 For clients who open the file from their PC, put this address in
 **Settings → Software Update**:
-`https://faridasbd2016-eng.github.io/Diagnostic-Center/version.json`
+`https://faridasbd2016-eng.github.io/Diagnostic/version.json`
 
 ## Cloud Sync
 
@@ -45,7 +44,7 @@ Never put the Supabase **service_role / secret** key in the software.
 ## Online report portal
 
 Settings → Online Report Portal → portal page link =
-`https://faridasbd2016-eng.github.io/Diagnostic-Center/index.html`
+`https://faridasbd2016-eng.github.io/Diagnostic/index.html`
 The QR code on each receipt then opens the patient's report from this link.
 
 ---
