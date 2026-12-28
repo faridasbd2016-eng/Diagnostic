@@ -1,5 +1,5 @@
 {
-  "version": "2.37.8",
+  "version": "2.39.1",
   "date": "2026-12-28",
-  "notes": "Salary by real month days, setup data Excel export/import"
+  "notes": "Vendor link on the login page works, a new computer connects to the office server from the login page"
 }
