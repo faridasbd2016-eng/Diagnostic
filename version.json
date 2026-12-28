@@ -1,5 +1,5 @@
 {
-  "version": "2.39.2",
+  "version": "2.40.0",
   "date": "2026-12-28",
-  "notes": "Cloud sync of a big center is much faster and shows how much is sent"
+  "notes": "Safe restore list by list, safety copy on the Local Server, compact list pages, wider side menu"
 }

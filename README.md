@@ -1,6 +1,6 @@
 # AMAZ Diagnostic — Diagnostic Center Management
 
-**Version 2.39.2** (2026-12-28) — works offline after the first online open; Google, Supabase or Local Server sync.
+**Version 2.40.0** (2026-12-28) — works offline after the first online open; Google, Supabase or Local Server sync.
 
 Powered by **AMAZ ERP Solution**
 
@@ -24,7 +24,7 @@ Powered by **AMAZ ERP Solution**
 
 1. Upload the new `index.html` (replace the old one).
 2. Edit `version.json` → set `"version"` to the new number (for example `1.3.6`) and write short `"notes"`.
-3. Every computer shows **"New version v2.39.2 is available"**:
+3. Every computer shows **"New version v2.40.0 is available"**:
    * opened from the GitHub link → **Update now** loads it at once;
    * opened as a file on the PC → **Download** opens the link in `"url"`.
 
