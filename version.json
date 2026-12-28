@@ -1,5 +1,5 @@
 {
-  "version": "2.40.0",
+  "version": "2.40.1",
   "date": "2026-12-28",
-  "notes": "Safe restore list by list, safety copy on the Local Server, compact list pages, wider side menu"
+  "notes": "Lists look as before again; only Admin and Staff Data is compact"
 }
