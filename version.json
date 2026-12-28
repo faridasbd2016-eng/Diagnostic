@@ -1,5 +1,5 @@
 {
-  "version": "2.40.1",
+  "version": "2.40.2",
   "date": "2026-12-28",
-  "notes": "Lists look as before again; only Admin and Staff Data is compact"
+  "notes": "Online report of offline computers, computer letter, clock warning, staff serial box"
 }
