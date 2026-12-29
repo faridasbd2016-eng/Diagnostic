@@ -1,5 +1,5 @@
 {
-  "version": "2.40.2",
-  "date": "2026-12-28",
-  "notes": "Online report of offline computers, computer letter, clock warning, staff serial box"
+  "version": "2.40.5",
+  "date": "2026-12-29",
+  "notes": "The screen stays still during sync; no false sync conflicts; Super Admin sync error fixed"
 }
