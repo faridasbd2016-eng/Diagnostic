@@ -1,5 +1,5 @@
 {
-  "version": "2.40.6",
+  "version": "2.40.7",
   "date": "2026-12-29",
-  "notes": "Newer backup of the old software brings later payments and reports; cloud backup fixed; monthly warning and reagent expiry alert"
+  "notes": "Reagent expiry alert is small, in the corner; newer backup of the old software brings later payments and reports"
 }
