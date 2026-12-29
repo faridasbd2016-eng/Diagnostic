@@ -1,5 +1,5 @@
 {
-  "version": "2.40.8",
+  "version": "2.40.9",
   "date": "2026-12-29",
-  "notes": "The assistant walks in and says the monthly warning and the reagent expiry alert"
+  "notes": "Expiry alert also for medicines; cleaner menu for a pharmacy without diagnostic"
 }
