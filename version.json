@@ -1,5 +1,5 @@
 {
-  "version": "2.40.5",
+  "version": "2.40.6",
   "date": "2026-12-29",
-  "notes": "The screen stays still during sync; no false sync conflicts; Super Admin sync error fixed"
+  "notes": "Newer backup of the old software brings later payments and reports; cloud backup fixed; monthly warning and reagent expiry alert"
 }
