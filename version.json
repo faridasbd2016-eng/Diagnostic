@@ -1,5 +1,5 @@
 {
-  "version": "2.40.9",
-  "date": "2026-12-29",
-  "notes": "Expiry alert also for medicines; cleaner menu for a pharmacy without diagnostic"
+  "version": "2.40.10",
+  "date": "2026-12-30",
+  "notes": "Lab report print: signature boxes left and right, computer-generated note right above Printed by"
 }
