@@ -1,5 +1,5 @@
 {
-  "version": "2.40.10",
+  "version": "2.40.11",
   "date": "2026-12-30",
-  "notes": "Lab report print: signature boxes left and right, computer-generated note right above Printed by"
+  "notes": "Lab report print and PDF: note right above Printed by, signature lines aligned to the table"
 }
